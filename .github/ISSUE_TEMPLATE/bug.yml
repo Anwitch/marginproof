@@ -1,0 +1,19 @@
+name: Bug or discrepancy
+description: Wrong result, crash, or model and checkout disagree
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Expected vs actual. For money, give exact rupiah values.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduce
+      description: Cart (items, codes, channel, tier, zone) or the cURL request.
+      render: shell
+    validations:
+      required: true
