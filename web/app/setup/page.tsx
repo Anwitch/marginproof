@@ -65,7 +65,7 @@ export default function SetupPage() {
     <>
       <PageHeader
         title="Connect your shop."
-        description="Three steps, about five minutes. No exports and no file formats: connect where you sell, drop your cost spreadsheet, and MarginProof does the rest."
+        description="Three steps, about five minutes. Connect where you sell, add your cost spreadsheet, and run the check."
         action={
           <Button
             icon={status === "running" ? LoaderCircle : Play}
@@ -73,7 +73,7 @@ export default function SetupPage() {
             disabled={status === "running"}
             onClick={async () => {
               await runCheck();
-              router.push("/findings");
+              router.push("/audit");
             }}
           >
             {status === "running" ? "Checking…" : "Run margin check"}
@@ -124,7 +124,7 @@ export default function SetupPage() {
           </p>
         </Step>
 
-        <Step n={2} done={matched >= 3} title="Add your product costs (HPP)" sub="Drop the spreadsheet you already use, in any layout. The AI matches your columns; you just confirm." delay={60}>
+        <Step n={2} done={matched >= 3} title="Add your product costs (HPP)" sub="Use the spreadsheet you already keep, in any layout. The AI matches the columns and you confirm them." delay={60}>
           <section className="overflow-hidden rounded-card border border-hairline bg-white">
             <header className="flex flex-wrap items-center gap-3 border-b border-hairline px-4 py-3">
               <span className="grid size-9 place-items-center rounded-[10px] bg-safe-bg text-safe">
@@ -183,7 +183,7 @@ export default function SetupPage() {
           </section>
         </Step>
 
-        <Step n={3} done title="Your promos" sub="Promos in your shops were imported in step 1. For promos that live elsewhere, like a WhatsApp message or a brief, paste them and the AI turns each one into a checkable rule." delay={120}>
+        <Step n={3} done title="Your promos" sub="Promos set up in your shops come in with step 1. Paste the ones that live elsewhere, like a WhatsApp message or a brief, and each one becomes a rule." delay={120}>
           <div className="mb-3 flex flex-wrap gap-2">
             <Badge tone="safe">{promos.length} imported from your shops</Badge>
             <Badge tone="info">{fromBrief} read by AI from your brief</Badge>
@@ -206,7 +206,7 @@ export default function SetupPage() {
       </ol>
 
       <div className="mt-8 flex max-w-[880px] items-center justify-between gap-4 rounded-card border border-hairline bg-wash/60 px-5 py-4">
-        <p className="text-[13.5px] text-muted">That&apos;s everything. The check searches every order your promos can create.</p>
+        <p className="text-[13.5px] text-muted">That&apos;s everything. The check covers every order your promos can create, and prices your last 30 days of orders.</p>
         <ButtonLink href="/check" variant="secondary" icon={ArrowRight}>
           Or check a new promo first
         </ButtonLink>

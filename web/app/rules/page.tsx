@@ -13,9 +13,9 @@ const STEP = 360;
 const played = new Set<SourceKey>();
 
 const kindCopy: Record<SourceKind, { badge: string; tone: Tone; note: string; verb: string }> = {
-  ai: { badge: "Read by AI", tone: "info", note: "Written in everyday language, so the AI reads it: each sentence becomes a rule, and the rule quotes the words it came from.", verb: "Read" },
-  code: { badge: "Imported from Shopify", tone: "inactive", note: "Imported straight from your shop. It is already structured, so no AI is needed and none is used.", verb: "Imported" },
-  library: { badge: "Kept up to date for you", tone: "inactive", note: "Marketplace fees, updated by MarginProof when Shopee or TikTok Shop change them. Demo values.", verb: "Up to date" },
+  ai: { badge: "Read by AI", tone: "info", note: "Your own words. Each rule from this file quotes the sentence it came from.", verb: "Read" },
+  code: { badge: "Imported from Shopify", tone: "inactive", note: "Imported from your shop exactly as it is set up there.", verb: "Imported" },
+  library: { badge: "Kept up to date for you", tone: "inactive", note: "Shopee and TikTok Shop fee schedules, each version dated. Demo values.", verb: "Up to date" },
 };
 
 const statusBadge: Record<RuleStatus, { tone: Tone; label: string }> = {
@@ -106,10 +106,10 @@ export default function TranslatePage() {
     <>
       <PageHeader
         title="Every rule, traced to its source."
-        description="Everything that decides an order’s price, from your shops, your brief, your café contract and the marketplace fee schedules. The AI reads the parts written in everyday language; every rule shows the exact words it came from."
+        description="Everything that decides what an order earns: your shop settings, your promo brief, the café contract and the marketplace fees. Each rule shows the words it came from."
         action={
           <Button icon={AiIcon} onClick={() => setRun((r) => r + 1)}>
-            Translate again
+            Read again
           </Button>
         }
       />
@@ -117,9 +117,9 @@ export default function TranslatePage() {
       {/* Who does what: the AI reads, code checks, the engine decides. */}
       <ol className="mb-6 grid animate-rise gap-px overflow-hidden rounded-card border border-hairline bg-hairline md:grid-cols-3">
         {[
-          { icon: <AiIcon size={18} />, title: "Read by AI", value: `${aiRules.length} sentences`, sub: "from your brief and your café contract", tint: "text-blue bg-blue-soft" },
-          { icon: <Check size={16} strokeWidth={2} />, title: "Double-checked", value: `${rules.length} rules`, sub: "every rule must quote real words and sane numbers", tint: "text-safe bg-safe-bg" },
-          { icon: <SearchIcon size={18} />, title: "Used in every check", value: `${modelled} rules`, sub: `${rules.length - modelled} need your eyes before they count`, tint: "text-ink bg-wash" },
+          { icon: <AiIcon size={18} />, title: "Read by AI", value: `${aiRules.length} sentences`, sub: "from your promo brief and the café contract", tint: "text-blue bg-blue-soft" },
+          { icon: <Check size={16} strokeWidth={2} />, title: "Checked", value: `${rules.length} rules`, sub: "each quotes its source, with numbers in range", tint: "text-safe bg-safe-bg" },
+          { icon: <SearchIcon size={18} />, title: "Used in every check", value: `${modelled} rules`, sub: `${rules.length - modelled} wait for your review`, tint: "text-ink bg-wash" },
         ].map((s, i) => (
           <li key={s.title} className="flex items-center gap-3.5 bg-white px-5 py-4">
             <span className={cx("grid size-9 shrink-0 place-items-center rounded-[10px]", s.tint)}>{s.icon}</span>
@@ -205,7 +205,7 @@ export default function TranslatePage() {
                     <p className="font-mono text-[11px] text-muted">{r.id}</p>
                   </div>
                   <span key={status} className="animate-settle">
-                    <Badge tone={statusBadge[status].tone}>{isAccepted ? "Modelled · accepted by you" : statusBadge[status].label}</Badge>
+                    <Badge tone={statusBadge[status].tone}>{isAccepted ? "Modelled · you accepted it" : statusBadge[status].label}</Badge>
                   </span>
                 </div>
 
@@ -246,7 +246,7 @@ export default function TranslatePage() {
                         Keep for review
                       </Button>
                     </div>
-                    <p className="mt-2 text-[11.5px] text-muted">Accepting changes the model, so the next margin check re-verifies it against checkout.</p>
+                    <p className="mt-2 text-[11.5px] text-muted">Accepted rules take part in the next check.</p>
                   </div>
                 )}
               </article>
