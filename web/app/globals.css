@@ -1,0 +1,204 @@
+@import "tailwindcss";
+
+/* Design tokens. Change values here, never in components. */
+@theme {
+  --font-sans: var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --color-blue: #2b8bf2;
+  --color-blue-hover: #1f78dc;
+  --color-blue-soft: #eaf3fe;
+  --color-ink: #14161c;
+  --color-body: #3c4049;
+  --color-muted: #7b7f8a;
+  --color-faint: #a6a9b2;
+  --color-hairline: #e6e7ea;
+  --color-hairline-strong: #d5d7dc;
+  --color-veil: #fafafb;
+  --color-sheet: #ffffff;
+  --color-wash: #f7f7f8;
+
+  --color-loss: #d93a3a;
+  --color-loss-bg: #fdf0f0;
+  --color-safe: #1f9d63;
+  --color-safe-bg: #ebf8f1;
+  --color-review: #c27a0e;
+  --color-review-bg: #fdf5e6;
+  --color-inactive: #7b7f8a;
+  --color-inactive-bg: #f1f1f3;
+  --color-info: #2b8bf2;
+  --color-info-bg: #eaf3fe;
+
+  --radius-sheet: 22px;
+  --radius-card: 16px;
+  --radius-panel: 12px;
+  --radius-control: 10px;
+
+  --shadow-nav: 0 1px 2px rgb(20 22 28 / 0.06);
+  --shadow-drawer: 0 24px 64px rgb(20 22 28 / 0.18);
+
+  /* Motion. Overriding --ease-out / --ease-in-out also retunes Tailwind's ease-out / ease-in-out. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* enter, press, feedback */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* things moving on screen */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* drawers */
+
+  --animate-rise: rise 280ms var(--ease-out) both; /* content entering a screen */
+  --animate-grow: grow 520ms var(--ease-out) both; /* waterfall bars */
+  --animate-fill: fill var(--fill-duration, 2s) linear both; /* progress: constant motion */
+  --animate-highlight: highlight 420ms var(--ease-out) both; /* signature: the highlighter sweeping a source span */
+  --animate-arrive: arrive 260ms var(--ease-out) both; /* an AI-extracted rule landing */
+  --animate-settle: settle 240ms var(--ease-out) both; /* a value swapping state (blur crossfade) */
+  --animate-pop: pop 200ms var(--ease-out) both; /* a check mark confirming */
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+  @keyframes grow {
+    from { transform: scaleY(0.04); }
+  }
+  @keyframes fill {
+    from { transform: scaleX(0); }
+  }
+  @keyframes highlight {
+    from { background-size: 0% 100%; }
+  }
+  @keyframes arrive {
+    from { opacity: 0; transform: translateX(-6px); filter: blur(2px); }
+  }
+  @keyframes settle {
+    from { opacity: 0; filter: blur(3px); }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.9); }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-veil);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-blue-soft);
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small label: sentence case, sans, no tracking. Mono is only for ids and code. */
+@utility micro {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--color-muted);
+}
+
+/* Titles and statements: Inter Tight 600, tight. (The serif is reserved for the marketing site.) */
+@utility display {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+/* Numbers that matter: Inter Tight 500, tight, tabular. */
+@utility figure {
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Highlighter mark (signature). A background, not a clip, so it sweeps every line of a wrapped span. */
+.mark-hl {
+  --hl: #dcebfd;
+  background-color: transparent; /* override the UA's yellow <mark> */
+  background-image: linear-gradient(var(--hl), var(--hl));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  border-radius: 3px;
+  padding: 1px 2px;
+  color: var(--color-ink);
+  transition: box-shadow 160ms var(--ease-out);
+}
+.mark-hl[data-status="needs_review"] { --hl: #fbe7c2; }
+.mark-hl[data-status="not_modelled"] { --hl: #ececef; color: var(--color-body); }
+.mark-hl[data-active="true"] { box-shadow: inset 0 -2px 0 var(--color-blue); }
+
+/* Native <dialog> drawer: focus trap and Esc come from the platform. */
+dialog.drawer {
+  margin: 8px 8px 8px auto;
+  height: calc(100dvh - 16px);
+  max-height: none;
+  width: min(560px, calc(100vw - 16px));
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-drawer);
+  opacity: 0;
+  transform: translateX(16px);
+  /* exit: fast */
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out),
+    overlay 200ms allow-discrete, display 200ms allow-discrete;
+}
+dialog.drawer[open] {
+  opacity: 1;
+  transform: none;
+  /* enter: drawer curve */
+  transition: opacity 320ms var(--ease-drawer), transform 320ms var(--ease-drawer),
+    overlay 320ms allow-discrete, display 320ms allow-discrete;
+}
+@starting-style {
+  dialog.drawer[open] {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+dialog.drawer::backdrop {
+  background: rgb(20 22 28 / 0);
+  backdrop-filter: blur(0);
+  transition: background 240ms var(--ease-out), backdrop-filter 240ms, overlay 240ms allow-discrete,
+    display 240ms allow-discrete;
+}
+dialog.drawer[open]::backdrop {
+  background: rgb(20 22 28 / 0.28);
+  backdrop-filter: blur(2px);
+}
+@starting-style {
+  dialog.drawer[open]::backdrop {
+    background: rgb(20 22 28 / 0);
+    backdrop-filter: blur(0);
+  }
+}
+
+/* Reduced motion: keep fades that aid comprehension, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-arrive,
+  .animate-pop,
+  .animate-grow,
+  .animate-settle {
+    animation-name: fade !important;
+  }
+  .animate-highlight {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color, border-color !important;
+  }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
