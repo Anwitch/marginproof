@@ -1,19 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, ReferenceLine, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, ShieldCheck, TrendingDown, TriangleAlert, WandSparkles } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
+import { ArrowRight, BarChart3, ShieldCheck, TrendingDown, TriangleAlert, WandSparkles } from "lucide-react";
 import { useCheck, useHydrated } from "@/components/check-state";
 import { Badge, Button, ButtonLink, CodeBlock, Drawer, PageHeader, Pill, Segmented, Stat, StatRow } from "@/components/ui";
 import { Waterfall } from "@/components/waterfall";
 import { AiByline, Explanation } from "@/components/explanation";
-import { axis, pctTick, chartColor, ChartCard, ChartContainer, ChartLegend, ChartTooltipContent, grid, motion, type ChartConfig } from "@/components/chart";
+import { axis, rpTick, chartColor, ChartCard, ChartContainer, ChartLegend, ChartTooltipContent, grid, motion, type ChartConfig } from "@/components/chart";
 import { channelName, targetPct } from "@/lib/engine/data";
 import { leakCopy, orderPayload, orderPills, waterfallSentence } from "@/lib/engine/explain-leak";
 import { shortfall, type Finding, type Leak } from "@/lib/engine/search";
 import { formatCount, formatMs, formatPct, formatRp } from "@/lib/format";
 
-const marginConfig = { margin: { label: "Net margin", color: chartColor.loss } } satisfies ChartConfig;
+const moneyConfig = { short: { label: "Short of your rule", color: chartColor.loss } } satisfies ChartConfig;
 
 const causeConfig = {
   discount: { label: "Discounts and vouchers", color: chartColor.primary },
@@ -52,7 +52,7 @@ function MarginBar({ value, target }: { value: number; target: number }) {
 
 type Which = "worst" | "minimal";
 
-export default function FindingsPage() {
+export default function LeaksPage() {
   const { status, run, model } = useCheck();
   const hydrated = useHydrated();
   const [lang, setLang] = useState<"en" | "id">("en");
@@ -62,11 +62,11 @@ export default function FindingsPage() {
 
   const header = (
     <PageHeader
-      title="Orders that break your margin rule."
-      description="Every leak below was found by searching every cart and replayed on an independent sandbox checkout. Ranked by how far its costliest order falls below your rule."
+      title="Where your rules lose money."
+      description="A leak is a combination of rules that pushes orders under your margin rule. Each one is found by checking every possible cart and confirmed on a separate checkout. The costliest leaks over the last 30 days come first."
       action={
         status === "leaks" && (
-          <ButtonLink href="/fix" icon={WandSparkles}>
+          <ButtonLink href="/audit/fix" icon={WandSparkles}>
             Fix these leaks
           </ButtonLink>
         )
@@ -80,7 +80,7 @@ export default function FindingsPage() {
         {header}
         <div className="animate-rise rounded-card border border-hairline p-12 text-center">
           <p className="text-[22px] display">{status === "running" ? "Checking every cart…" : "No check has run yet."}</p>
-          <p className="mt-2 text-[14px] text-muted">Run a margin check from Connections or Home.</p>
+          <p className="mt-2 text-[14px] text-muted">Start a check from Home or Connections.</p>
         </div>
       </>
     );
@@ -94,17 +94,23 @@ export default function FindingsPage() {
           <ShieldCheck className="mx-auto text-safe" size={28} strokeWidth={1.5} />
           <p className="mt-4 text-[28px] display">No leak within the modelled rules.</p>
           <p className="num mt-2 text-[14px] text-muted">
-            {formatCount(run.evaluated)} carts searched · {formatCount(run.agreement.agree)} of {formatCount(run.agreement.total)} edge-case carts agree with the sandbox checkout
+            {formatCount(run.evaluated)} carts checked · {formatCount(run.agreement.agree)} of {formatCount(run.agreement.total)} edge-case carts agree with the sandbox checkout · {formatCount(run.history.under.length)} of{" "}
+            {formatCount(run.history.orders)} past orders under your rule
           </p>
-          <ButtonLink href="/fix" variant="secondary" className="mt-6">
-            See the fixes applied
-          </ButtonLink>
+          <div className="mt-6 flex justify-center gap-2">
+            <ButtonLink href="/audit/evidence">Open the evidence report</ButtonLink>
+            <ButtonLink href="/audit/fix" variant="secondary">
+              See the fixes
+            </ButtonLink>
+          </div>
         </div>
       </>
     );
   }
 
-  const ranked = [...run.leaks].sort((a, b) => shortfall(b.worst) - shortfall(a.worst));
+  const money = (l: Leak) => run.history.byLeak[l.key] ?? { orders: 0, short_rp: 0, lost_rp: 0 };
+  const ranked = [...run.leaks].sort((a, b) => money(b).short_rp - money(a).short_rp || shortfall(b.worst) - shortfall(a.worst));
+  const h = run.history;
   const worstNet = Math.min(...ranked.map((l) => l.worst.priced.net_rp));
   const confirmed = ranked.filter((l) => {
     const c = run.confirmed.get(l.key);
@@ -138,33 +144,31 @@ export default function FindingsPage() {
       </div>
 
       <StatRow>
+        <Stat label="Short of your rule · 30 days" value={formatRp(h.short_rp)} tone={h.short_rp > 0 ? "loss" : undefined} sub={`${formatCount(h.under.length)} of ${formatCount(h.orders)} past orders`} />
         <Stat label="Leaks" value={String(ranked.length)} sub={`${confirmed} of ${ranked.length} confirmed by checkout`} />
-        <Stat label="Worst order" value={formatRp(worstNet)} tone={worstNet < 0 ? "loss" : undefined} sub="Net, one order" />
-        <Stat label="Carts searched" value={formatCount(run.evaluated)} sub={`${formatCount(run.failing)} break a rule`} />
-        <Stat label="Search time" value={hydrated ? formatMs(run.ms) : "—"} sub="4 channels, in your browser" />
+        <Stat label="Worst possible order" value={formatRp(worstNet)} tone={worstNet < 0 ? "loss" : undefined} sub="Net, one order" />
+        <Stat label="Carts checked" value={formatCount(run.evaluated)} sub={hydrated ? `${formatCount(run.failing)} break a rule · ${formatMs(run.ms)}` : `${formatCount(run.failing)} break a rule`} />
       </StatRow>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <ChartCard
           className="lg:col-span-2"
-          title="Net margin of each leak's costliest order"
-          description="Every bar sits under its rule: 10% for shops and marketplaces, 6% for B2B"
-          takeaway={`${ranked.filter((l) => l.worst.priced.net_rp < 0).length} of ${ranked.length} leaks include orders that lose money outright`}
+          title="What each leak cost in the last 30 days"
+          description="Rupiah your past orders fell short of the margin rule, per leak"
+          takeaway={ranked[0] && money(ranked[0]).short_rp > 0 ? `${leakCopy(ranked[0]).title} cost the most, ${formatRp(money(ranked[0]).short_rp)} across ${money(ranked[0]).orders} orders` : "None of your past orders hit a leak"}
           takeawayTone="loss"
           icon={TrendingDown}
-          sub="Click a bar to open its waterfall"
+          sub="Darker bars include orders sold below cost. Click a bar to open the leak."
           delay={60}
         >
-          <ChartContainer config={marginConfig} className="h-[250px]">
-            <BarChart layout="vertical" data={ranked.map((l) => ({ name: leakCopy(l).title, margin: Number(pct(l.worst).toFixed(1)), l }))} margin={{ top: 18, left: 0, right: 56 }}>
+          <ChartContainer config={moneyConfig} className="h-[250px]">
+            <BarChart layout="vertical" data={ranked.map((l) => ({ name: leakCopy(l).title, short: money(l).short_rp, l }))} margin={{ top: 8, left: 0, right: 96 }}>
               <CartesianGrid {...grid} horizontal={false} vertical />
-              <XAxis type="number" {...axis} tickFormatter={pctTick} domain={[(min: number) => Math.min(-10, Math.floor(min / 10) * 10), 20]} />
+              <XAxis type="number" {...axis} tickFormatter={rpTick} />
               <YAxis type="category" dataKey="name" {...axis} width={230} interval={0} />
-              <ReferenceLine x={0} stroke="var(--color-hairline-strong)" />
-              <ReferenceLine x={10} stroke={chartColor.primary} strokeDasharray="4 4" label={{ value: "10% rule", position: "top", fontSize: 11, fill: chartColor.primary }} />
-              <ChartTooltip cursor={{ fill: "var(--color-wash)" }} content={<ChartTooltipContent format={(v) => formatPct(v)} />} />
+              <ChartTooltip cursor={{ fill: "var(--color-wash)" }} content={<ChartTooltipContent format={formatRp} />} />
               <Bar
-                dataKey="margin"
+                dataKey="short"
                 radius={6}
                 barSize={22}
                 className="cursor-pointer"
@@ -175,16 +179,16 @@ export default function FindingsPage() {
                 {...motion}
               >
                 {ranked.map((l) => (
-                  <Cell key={l.key} fill={l.worst.priced.net_rp < 0 ? chartColor.loss : chartColor.lossSoft} />
+                  <Cell key={l.key} fill={money(l).lost_rp > 0 ? chartColor.loss : chartColor.lossSoft} />
                 ))}
                 <LabelList
-                  dataKey="margin"
+                  dataKey="short"
                   content={(p) => {
-                    // Labels sit just right of the bar's right edge, so negative bars keep theirs clear of the axis.
-                    const x = Number(p.x), w = Number(p.width), y = Number(p.y), h = Number(p.height);
+                    const x = Number(p.x), w = Number(p.width), y = Number(p.y), hh = Number(p.height);
+                    const v = Number(p.value);
                     return (
-                      <text x={Math.max(x, x + w) + 8} y={y + h / 2} dominantBaseline="central" fontSize={12} fontWeight={600} className="fill-ink">
-                        {formatPct(Number(p.value))}
+                      <text x={x + Math.max(0, w) + 8} y={y + hh / 2} dominantBaseline="central" fontSize={12} fontWeight={600} className={v ? "fill-ink" : "fill-muted"}>
+                        {v ? formatRp(v) : "not seen yet"}
                       </text>
                     );
                   }}
@@ -239,9 +243,22 @@ export default function FindingsPage() {
 
               <div className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_240px]">
                 <div className="min-w-0">
-                  <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className={`text-[28px] leading-none figure ${l.worst.priced.net_rp < 0 ? "text-loss" : "text-ink"}`}>{formatRp(l.worst.priced.net_rp)}</span>
-                    <span className="num text-[14px] text-muted">{formatPct(pct(l.worst))} net margin on the costliest order</span>
+                  {money(l).orders > 0 ? (
+                    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-[28px] leading-none text-loss figure">{formatRp(money(l).short_rp)}</span>
+                      <span className="num text-[14px] text-muted">
+                        short of your rule on {money(l).orders} past order{money(l).orders > 1 ? "s" : ""}
+                        {money(l).lost_rp > 0 && `, ${formatRp(money(l).lost_rp)} of it lost outright`}
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-[28px] leading-none text-ink figure">Not seen yet</span>
+                      <span className="num text-[14px] text-muted">in your last 30 days of orders · {formatCount(l.carts)} possible carts trigger it</span>
+                    </p>
+                  )}
+                  <p className="num mt-2 text-[13.5px] text-muted">
+                    Costliest possible order: {formatRp(l.worst.priced.net_rp)} net, {formatPct(pct(l.worst))} margin
                   </p>
 
                   <div className="mt-4 flex flex-wrap items-center gap-1.5">
@@ -257,7 +274,7 @@ export default function FindingsPage() {
                     <Explanation template={waterfallSentence(l.minimal.priced.steps, l.channel, target, lang)} steps={l.minimal.priced.steps} targetPct={target} lang={lang} />
                   </div>
 
-                  <div className="mt-3 -ml-3 flex gap-1">
+                  <div className="mt-3 -ml-3 flex flex-wrap gap-1">
                     <Button
                       variant="ghost"
                       icon={BarChart3}
@@ -278,6 +295,11 @@ export default function FindingsPage() {
                     >
                       Costliest order
                     </Button>
+                    {money(l).orders > 0 && (
+                      <ButtonLink href={`/audit/orders?leak=${encodeURIComponent(l.key)}`} variant="ghost" icon={ArrowRight}>
+                        Past orders
+                      </ButtonLink>
+                    )}
                   </div>
                 </div>
 
@@ -287,7 +309,7 @@ export default function FindingsPage() {
                     {formatRp(shortfall(l.minimal))} below {target}%
                   </p>
                   <MarginBar value={pct(l.minimal)} target={target} />
-                  <p className="mt-3 text-[12.5px] text-muted">{formatCount(l.carts)} carts in the search hit this leak.</p>
+                  <p className="mt-3 text-[12.5px] text-muted">{formatCount(l.carts)} of {formatCount(run.evaluated)} possible carts hit this leak.</p>
                 </div>
               </div>
             </article>
@@ -348,7 +370,7 @@ function Replayed({ leak, which }: { leak: Leak; which: Which }) {
           <Badge tone="safe">Agree within Rp1</Badge>
         ) : (
           <span className="inline-flex items-center gap-1.5 text-[13px] text-review">
-            <TriangleAlert size={14} /> The model and the checkout disagree: this goes back to translation for repair.
+            <TriangleAlert size={14} /> The model and the checkout disagree, so this leak is not reported as confirmed.
           </span>
         )}
       </div>

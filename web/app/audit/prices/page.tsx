@@ -54,7 +54,7 @@ export default function SafePricesPage() {
     <>
       <PageHeader
         title="The lowest price that still keeps your margin."
-        description={`For every product on every channel, the lowest list price that keeps net margin at or above 10% when it sells on its own (1–4 units), under every allowed code, customer tier and shipping zone.${applied.length ? " Computed with your applied fixes." : ""}`}
+        description={`The lowest list price for each product that keeps a 10% net margin on every order of 1–4 units, with every allowed code, customer tier and shipping zone.${applied.length ? " Prices include your applied fixes." : ""}`}
         action={
           <Button icon={Download} onClick={() => exportCsv(safePrices)}>
             Export CSV
@@ -78,10 +78,10 @@ export default function SafePricesPage() {
       <ChartCard
         className="mb-6"
         title={`Gap to the safe price on ${channelName[channel]}`}
-        description="Current list price minus the lowest price that keeps a 10% margin under every allowed combination"
-        takeaway={worst && worst.gap < 0 ? `${belowCount} ${belowCount === 1 ? "product is" : "products are"} priced below safe. Furthest: ${worst.name}, ${formatRp(worst.gap)}` : `Every product on ${channelName[channel]} is at or above its safe price`}
+        description="Your list price minus the lowest price that keeps a 10% margin on every allowed order"
+        takeaway={worst && worst.gap < 0 ? `${belowCount} ${belowCount === 1 ? "product is" : "products are"} priced below their safe price. ${worst.name} is furthest, at ${formatRp(worst.gap)}` : `Every product on ${channelName[channel]} is at or above its safe price`}
         takeawayTone={worst && worst.gap < 0 ? "loss" : "safe"}
-        sub="Bars left of zero lose margin on at least one allowed cart · Demo values"
+        sub="Bars left of zero miss the margin on at least one allowed order · Demo values"
       >
         <ChartContainer config={gapConfig} className="h-[340px]">
           <BarChart data={gaps} layout="vertical" margin={{ left: 0, right: 56, top: 0 }}>
@@ -135,7 +135,7 @@ export default function SafePricesPage() {
                           <td className={cx(td, "num text-right")}>
                             <span className="inline-flex items-center gap-1.5">
                               {p.scanned && (
-                                <Tooltip content="A lower price passes again here (a threshold kicks in), so this one was confirmed by scanning">
+                                <Tooltip content="Some lower prices pass again because of a free-shipping threshold. This price is the lowest that passes from here up.">
                                   <span tabIndex={0} className="text-muted">
                                     <ScanLine size={13} />
                                   </span>

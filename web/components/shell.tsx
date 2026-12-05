@@ -3,32 +3,32 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { HomeIcon, PromoCheckIcon, ConnectIcon, TranslateIcon, ChangesIcon, FindingsIcon, FixIcon, Mark, PanelIcon, RulesIcon, SafePriceIcon, SearchIcon, SwitcherIcon, type IconComponent } from "./icons";
+import { HomeIcon, PromoCheckIcon, ConnectIcon, TranslateIcon, ChangesIcon, EvidenceIcon, FindingsIcon, FixIcon, HowIcon, Mark, OrdersIcon, PanelIcon, SafePriceIcon, SearchIcon, SwitcherIcon, type IconComponent } from "./icons";
 import { useCheck } from "./check-state";
 import { Button, cx, DemoPill, Kbd, toneDot, Tooltip } from "./ui";
 import { seller } from "@/lib/mock/workspace";
-import { leakCopy } from "@/lib/engine/explain-leak";
 import { formatCount, formatRp } from "@/lib/format";
 
 type NavItem = { href: string; label: string; icon: IconComponent; count?: "leaks"; ai?: boolean };
 
-// Flat destinations grouped by a micro label; every row is one click away.
+// Flat destinations grouped by the moment the seller is in; every row is one click away.
 const sections: { label?: string; items: NavItem[] }[] = [
   { items: [{ href: "/", label: "Home", icon: HomeIcon }] },
   {
-    label: "Check",
+    label: "Before you publish",
     items: [
-      { href: "/check", label: "Check a promo", icon: PromoCheckIcon, ai: true },
-      { href: "/findings", label: "Losing orders", icon: FindingsIcon, count: "leaks" },
-      { href: "/changes", label: "Fee changes", icon: ChangesIcon },
-      { href: "/benchmark", label: "Benchmark", icon: RulesIcon },
+      { href: "/check", label: "Promo check", icon: PromoCheckIcon, ai: true },
+      { href: "/changes", label: "Fee changes", icon: ChangesIcon, ai: true },
     ],
   },
   {
-    label: "Fix",
+    label: "Audit",
     items: [
-      { href: "/safe-prices", label: "Safe prices", icon: SafePriceIcon },
-      { href: "/fix", label: "Fix studio", icon: FixIcon },
+      { href: "/audit", label: "Leaks", icon: FindingsIcon, count: "leaks" },
+      { href: "/audit/orders", label: "Past orders", icon: OrdersIcon },
+      { href: "/audit/fix", label: "Fixes", icon: FixIcon },
+      { href: "/audit/prices", label: "Safe prices", icon: SafePriceIcon },
+      { href: "/audit/evidence", label: "Evidence", icon: EvidenceIcon },
     ],
   },
   {
@@ -36,6 +36,7 @@ const sections: { label?: string; items: NavItem[] }[] = [
     items: [
       { href: "/setup", label: "Connections", icon: ConnectIcon },
       { href: "/rules", label: "Rules", icon: TranslateIcon, ai: true },
+      { href: "/how", label: "How it works", icon: HowIcon },
     ],
   },
 ];
@@ -88,7 +89,7 @@ function Rail({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: () =>
     leaks: { line: "Leaks remain", sub: `${leaks} confirmed by checkout`, tone: "loss" as const },
     clean: { line: "No leak within the modelled rules", sub: run ? `${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree` : "", tone: "safe" as const },
   }[status];
-  const worst = run?.leaks.length ? run.leaks.reduce((a, b) => (b.worst.priced.net_rp < a.worst.priced.net_rp ? b : a)) : null;
+  const short = run?.history.short_rp ?? 0;
 
   // ⌘K / Ctrl+K jumps to the rail search.
   useEffect(() => {
@@ -158,7 +159,7 @@ function Rail({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: () =>
         })}
       </nav>
 
-      {/* Footer: the live claim and the campaign exposure. */}
+      {/* Footer: the live claim and what the leaks cost in real orders. */}
       <div className="shrink-0 border-t border-hairline px-3 pt-3 pb-4">
         <div className="flex items-start gap-2.5 px-2.5 py-1.5" title={c.line}>
           <span className={cx("mt-[7px] size-2 shrink-0 rounded-full", toneDot[c.tone], status === "running" && "animate-pulse")} />
@@ -168,11 +169,11 @@ function Rail({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: () =>
           </span>
         </div>
         <div className={cx("mt-2 rounded-panel border border-hairline bg-white p-3.5", fade)}>
-          <p className="micro">Worst order</p>
-          <p key={worst?.key ?? "none"} className={cx("mt-2 animate-settle text-[22px] leading-none figure", worst && worst.worst.priced.net_rp < 0 ? "text-loss" : "text-ink")}>
-            {worst ? formatRp(worst.worst.priced.net_rp) : "None under rule"}
+          <p className="micro">Short of your rule · 30 days</p>
+          <p key={short} className={cx("mt-2 animate-settle text-[22px] leading-none figure", short > 0 ? "text-loss" : "text-ink")}>
+            {formatRp(short)}
           </p>
-          <p className="mt-1.5 mb-2.5 truncate text-[12px] text-muted">{worst ? leakCopy(worst).title : "Every searched cart keeps your rule"}</p>
+          <p className="mt-1.5 mb-2.5 truncate text-[12px] text-muted">{run ? `${formatCount(run.history.under.length)} of ${formatCount(run.history.orders)} past orders` : "Past orders not checked"}</p>
           <DemoPill />
         </div>
       </div>
@@ -188,14 +189,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     // The viewport is the shell; only the page scrolls.
-    <div className="flex h-dvh overflow-hidden bg-veil">
+    <div className="flex h-dvh overflow-hidden bg-veil print:block print:h-auto print:overflow-visible print:bg-white">
       {/* Rail (desktop): 240px, collapses to a 60px icon rail. */}
-      <aside className={cx("hidden shrink-0 transition-[width] duration-240 ease-in-out lg:block", collapsed ? "w-[60px]" : "w-[240px]")}>
+      <aside className={cx("hidden shrink-0 transition-[width] duration-240 ease-in-out lg:block print:hidden", collapsed ? "w-[60px]" : "w-[240px]")}>
         <Rail collapsed={collapsed} onCollapse={() => setCollapsed(true)} />
       </aside>
 
       {/* Rail (mobile): off-canvas sheet. */}
-      <div className={cx("fixed inset-0 z-40 lg:hidden", !mobileOpen && "pointer-events-none")} aria-hidden={!mobileOpen}>
+      <div className={cx("fixed inset-0 z-40 lg:hidden print:hidden", !mobileOpen && "pointer-events-none")} aria-hidden={!mobileOpen}>
         <div onClick={() => setMobileOpen(false)} className={cx("absolute inset-0 bg-ink/25 transition-opacity duration-300", mobileOpen ? "opacity-100" : "opacity-0")} />
         <aside onClick={(e) => (e.target as HTMLElement).closest("a") && setMobileOpen(false)} className={cx("absolute inset-y-0 left-0 w-[280px] bg-veil shadow-drawer transition-transform duration-280 ease-drawer", mobileOpen ? "translate-x-0" : "-translate-x-full")}>
           <Rail collapsed={false} onCollapse={() => setMobileOpen(false)} />
@@ -204,7 +205,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header band, 56px, same height as the rail header so one line runs across both. */}
-        <header className="flex h-14 shrink-0 items-center gap-3 px-5 md:px-8">
+        <header className="flex h-14 shrink-0 items-center gap-3 px-5 md:px-8 print:hidden">
           <Tooltip content="Expand sidebar" side="bottom">
             <Button
               variant="ghost"
@@ -223,7 +224,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* The page: the only scrollport. Its rounded shoulder and hairlines draw the edge against the rail. */}
-        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-hairline bg-sheet lg:rounded-tl-[14px] lg:border-l">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-hairline bg-sheet lg:rounded-tl-[14px] lg:border-l print:overflow-visible print:border-0">
           <div className="px-5 py-8 md:px-10 md:py-10">{children}</div>
         </main>
       </div>

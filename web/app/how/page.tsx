@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useCheck, useHydrated } from "@/components/check-state";
+import { AiIcon } from "@/components/icons";
 import { Check, LoaderCircle, Minus, Play } from "lucide-react";
 import { Badge, Button, Card, cx, PageHeader, td, th } from "@/components/ui";
-import { baseModel, channelName } from "@/lib/engine/data";
+import { baseModel, channelName, catalog, promos } from "@/lib/engine/data";
+import { rules } from "@/lib/mock/rules";
 import { fuzzOrders, qaPlan, runBaseline, type BaselineRun } from "@/lib/engine/baselines";
 import { leakCopy } from "@/lib/engine/explain-leak";
-import { searchLeaks, shortfall, type SearchResult } from "@/lib/engine/search";
+import { B2B_MAX_UNITS, MAX_UNITS, searchLeaks, shortfall, type SearchResult } from "@/lib/engine/search";
 import { agreement } from "@/lib/engine/verify";
 import { formatCount, formatMs, formatRp } from "@/lib/format";
 
@@ -26,11 +29,13 @@ function runAll(): Results {
 const Yes = () => <Check size={16} strokeWidth={2.25} className="text-safe" aria-label="Yes" />;
 const No = () => <Minus size={16} className="text-faint" aria-label="No" />;
 
-export default function BenchmarkPage() {
+export default function HowPage() {
+  const { run } = useCheck();
+  const hydrated = useHydrated();
   const [res, setRes] = useState<Results | null>(null);
   const [running, setRunning] = useState(false);
 
-  function run() {
+  function compare() {
     setRunning(true);
     setTimeout(() => {
       setRes(runAll());
@@ -74,22 +79,87 @@ export default function BenchmarkPage() {
       ]
     : [];
 
+  const modelled = rules.filter((r) => r.status === "modelled").length;
+  const confirmedCount = run ? run.leaks.filter((l) => run.confirmed.get(l.key)?.worst.agree).length : 0;
+  const steps = run
+    ? [
+        { title: "Read your rules", value: `${modelled} of ${rules.length}`, sub: "rules modelled from your shops, your brief, the café contract and the fee schedules", ai: true },
+        { title: "Build one model", value: `${catalog.length} products`, sub: `and ${promos.length} promos across 4 channels, with dated fee versions, in whole rupiah`, ai: false },
+        { title: "Check every cart", value: formatCount(run.evaluated), sub: hydrated ? `carts priced in ${formatMs(run.ms)}. ${formatCount(run.failing)} miss the margin rule.` : `carts priced. ${formatCount(run.failing)} miss the margin rule.`, ai: false },
+        { title: "Confirm on a separate checkout", value: run.leaks.length ? `${confirmedCount} of ${run.leaks.length}` : "All agree", sub: `leaks reproduced. ${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree within Rp1.`, ai: false },
+        { title: "Price your past orders", value: formatCount(run.history.orders), sub: `orders from the last 30 days. ${formatCount(run.history.under.length)} are under the rule, ${formatRp(run.history.short_rp)} short.`, ai: false },
+        { title: "Explain and fix", value: String(run.leaks.length), sub: "leaks, each with a plain-language reason and the smallest fix that keeps your golden carts", ai: true },
+      ]
+    : [];
+
   return (
     <>
       <PageHeader
-        title="Why not just test a few carts?"
-        description="The same rules, three ways to look for leaks. Every method runs here in your browser on the rules as imported, and a leak counts only when one of its carts actually breaks the rule."
-        action={
-          <Button icon={running ? LoaderCircle : Play} onClick={run} disabled={running} className={cx(running && "[&>svg]:animate-spin")}>
-            {running ? "Running…" : res ? "Run again" : "Run the comparison"}
-          </Button>
-        }
+        title="How MarginProof checks your shop."
+        description="The AI reads your rules and writes the explanations. Every rupiah is computed by the engine and confirmed on a separate checkout."
       />
+
+      <section className="mb-8 animate-rise overflow-hidden rounded-card border border-hairline bg-white">
+        <header className="px-5 pt-4 pb-3">
+          <h2 className="text-[15px] font-semibold tracking-[-0.02em]">The last check, step by step</h2>
+        </header>
+        <ol className="grid gap-px border-t border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-3">
+          {steps.map((st, i) => (
+            <li key={st.title} className="bg-white px-5 py-4">
+              <p className="flex items-center gap-1.5 text-[12px] font-medium text-muted">
+                {i + 1}. {st.title}
+                {st.ai && <span className="rounded-[5px] bg-blue-soft px-1.5 py-px text-[10.5px] font-semibold text-blue">AI</span>}
+              </p>
+              <p className="mt-1 text-[24px] leading-none figure">{st.value}</p>
+              <p className="mt-1.5 text-[12.5px] text-muted">{st.sub}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <div className="mb-10 grid gap-4 lg:grid-cols-2">
+        <Card title="Where the AI works">
+          <ul className="space-y-2.5 px-5 pb-5 text-[14px] text-body">
+            <li className="flex gap-2">
+              <AiIcon size={16} className="mt-0.5 shrink-0 text-blue" />
+              Reads promos, contracts and fee announcements written in everyday Indonesian or English. Every value it reads quotes the words it came from.
+            </li>
+            <li className="flex gap-2">
+              <AiIcon size={16} className="mt-0.5 shrink-0 text-blue" />
+              Writes the reason behind each leak. The numbers in it are filled in by the engine.
+            </li>
+            <li className="flex gap-2">
+              <AiIcon size={16} className="mt-0.5 shrink-0 text-blue" />
+              Marks a rule for your review when the words are unclear, instead of guessing.
+            </li>
+          </ul>
+        </Card>
+        <Card title="Where it does not">
+          <ul className="space-y-2.5 px-5 pb-5 text-[14px] text-body">
+            <li>Prices, fees, shipping and margins are computed by the engine, in whole rupiah.</li>
+            <li>A leak counts only when a separately written checkout reproduces it within Rp1.</li>
+            <li>
+              The claim covers every cart of 1–{MAX_UNITS} units on the shops and marketplaces and 1–{B2B_MAX_UNITS} units for B2B, with every code combination, both customer tiers and all three
+              shipping zones.
+            </li>
+          </ul>
+        </Card>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-[22px] display">Why not just test a few carts?</h2>
+          <p className="mt-1 max-w-[640px] text-[14px] text-muted">The same rules, three ways to look for leaks, run here in your browser. A leak counts only when one of its carts breaks the rule.</p>
+        </div>
+        <Button icon={running ? LoaderCircle : Play} onClick={compare} disabled={running} className={cx(running && "[&>svg]:animate-spin")}>
+          {running ? "Running…" : res ? "Run again" : "Run the comparison"}
+        </Button>
+      </div>
 
       {!res ? (
         <div className="animate-rise rounded-card border border-hairline p-12 text-center">
-          <p className="text-[22px] display">{running ? "Running all three…" : "Run the comparison to see the scoreboard."}</p>
-          <p className="mt-2 text-[14px] text-muted">A QA test plan, 10,000 random orders, and the full search. It takes about a second.</p>
+          <p className="text-[19px] display">{running ? "Running all three…" : "Run the comparison to see the scoreboard."}</p>
+          <p className="mt-2 text-[14px] text-muted">A QA test plan, 10,000 random orders, and the full check. It takes about a second.</p>
         </div>
       ) : (
         <>
@@ -170,14 +240,10 @@ export default function BenchmarkPage() {
               <div className="space-y-3 px-5 pb-5 text-[13.5px] leading-relaxed text-body">
                 <p>
                   On a catalogue this small, random orders hit leaks that many carts share. Fuzzing still cannot tell whether its costliest order is the costliest there is, which cart is the
-                  smallest one, or that nothing is left after a fix: a run that finds nothing is not evidence.
-                </p>
-                <p>
-                  MarginProof checks every cart within the bounds and states them: up to 4 units per order on the shops and marketplaces, 1–40 units for B2B, every code combination, both customer tiers
-                  and all three shipping zones.
+                  smallest one, or that nothing is left after a fix. A run that finds nothing proves nothing.
                 </p>
                 <p className="text-muted">
-                  Model and sandbox checkout agree on {formatCount(res.agree.agree)} of {formatCount(res.agree.total)} edge-case carts. A one-prompt LLM baseline joins this table when the AI service is
+                  Model and sandbox checkout agree on {formatCount(res.agree.agree)} of {formatCount(res.agree.total)} edge-case carts. A one-prompt LLM baseline joins this table once the AI service is
                   connected.
                 </p>
               </div>
