@@ -10,7 +10,7 @@ Accepted
 The v1 plan left the choice open between Streamlit (about 1 day of UI) and Next.js (about 1.5 days, more polish). The team has three people, and one lane can work on the UI full time. The team already ships Next.js + Tailwind in another project.
 
 ## Decision
-- `web/`: Next.js (App Router) + Tailwind + Recharts, deployed on Vercel.
+- `web/`: Next.js (App Router) + Tailwind + Recharts (shadcn/ui chart pattern), deployed on Vercel.
 - `backend/`: FastAPI, deployed on Render.
 - The web app's API types are generated from FastAPI's OpenAPI schema.
 - Lane C builds the screens against typed fixture JSON until the API is live.

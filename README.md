@@ -8,6 +8,28 @@ The problem is global, and right now it is most visible in Southeast Asia. In In
 
 MarginProof turns all of these rules into one exact model and searches **every possible cart** for orders that break the seller's margin rule.
 
+**Status:** the web prototype is live in [`web/`](web/) with demo data; the solver and checkout backend come next.
+
+## Try the prototype
+
+```bash
+cd web
+npm install
+npm run dev     # http://localhost:3000
+npm test        # margin maths, promo reading and explanation checks
+```
+
+What to try, in order:
+
+1. **Home** → type a promo idea, or click an example, e.g. *"Voucher toko 15% maks Rp30rb, min belanja Rp50rb di Shopee"*.
+2. **Check a promo** → the AI highlights what it understood, the margin engine checks 7 kinds of carts against Shopee fees, and you get the losing order, why it loses, and fixes that are re-checked to pass your 10% rule (one click to apply).
+3. **Losing orders** → confirmed leaks with a price-and-fee waterfall. Hover a number in the AI explanation to light up its bar.
+4. **Fee changes** → paste a marketplace fee announcement; the AI turns it into a change and shows only the new leaks.
+5. **Fix studio** → pick fixes, keep the promos you want ("golden carts"), and re-check to reach *"No leak within the modelled rules"*.
+6. **Connections** and **Your promos** → setup without file formats: connect shops, drop any cost spreadsheet (the AI matches its columns), see every rule traced to its source.
+
+All numbers are integer rupiah. In the prototype, the AI reading is a keyword fallback and the solver runs are simulated; both are clearly marked in the code.
+
 ## What it does
 
 | | Feature | Result |
@@ -52,18 +74,18 @@ Two loops keep it honest. A checkout mismatch at step 5 goes back to step 2 for 
 | Solver | Google OR-Tools CP-SAT |
 | Backend | FastAPI, SQLite |
 | AI | Claude (structured output), with a response cache |
-| Front end | Next.js, Tailwind, Recharts |
+| Front end | Next.js 16, Tailwind v4, Recharts (shadcn/ui chart pattern), Radix UI, Motion |
 | Tests | pytest, Hypothesis |
 
 ## Repository
 
 | Path | Contents |
 |---|---|
-| `backend/src/marginproof/` | Commerce model and platform library (`core/`), solver, verification, AI, API |
-| `backend/src/oracle/` | Independent sandbox checkout and settlement |
-| `backend/baselines/` | Random fuzzing, property-based testing and LLM-only baselines |
-| `web/` | Web app |
-| `data/demo_kopi_senja/` | Demo seller dataset |
+| [`web/`](web/) | Web prototype: Next.js app, design tokens, UI kit, demo data and the promo checker |
+| `backend/src/marginproof/` | *Next:* commerce model and platform library, CP-SAT solver, verification, AI, API |
+| `backend/src/oracle/` | *Next:* independent sandbox checkout and settlement |
+| `backend/baselines/` | *Next:* random fuzzing, property-based testing and LLM-only baselines |
+| `data/demo_kopi_senja/` | *Next:* demo seller dataset (the prototype's copy lives in `web/lib/mock/`) |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Model, solver queries, oracle, API, data |
 | [`docs/PLATFORM-RULES.md`](docs/PLATFORM-RULES.md) | Versioned Shopify, Shopee and TikTok Shop rules |
 | [`docs/DEMO-DATASET.md`](docs/DEMO-DATASET.md) | "Kopi Senja": the demo seller and its 5 planted leaks |
