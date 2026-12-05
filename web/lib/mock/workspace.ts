@@ -1,4 +1,5 @@
 import type { Channel, ChannelId } from "../types";
+import { findings } from "./findings";
 
 export const seller = {
   name: "Kopi Senja",
@@ -34,7 +35,7 @@ export const evidence = { agree: 412, total: 412, searchSeconds: 6.8 };
 export const claimCopy = {
   idle: { line: "Not checked yet", sub: "Run a margin check to start.", tone: "inactive" },
   running: { line: "Checking every cart…", sub: "4 channels", tone: "info" },
-  leaks: { line: "Leaks remain", sub: "4 confirmed by checkout", tone: "loss" },
+  leaks: { line: "Leaks remain", sub: `${findings.length} confirmed by checkout`, tone: "loss" },
   clean: { line: "No leak within the modelled rules", sub: `${evidence.agree} of ${evidence.total} edge-case carts agree`, tone: "safe" },
 } as const;
 

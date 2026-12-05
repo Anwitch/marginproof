@@ -107,7 +107,8 @@ export function suggestFixes(promo: Promo, targetPct = 10): Suggestion[] {
   const excluded = { ...promo, exclude: [...promo.exclude, ...exclude] };
   if (exclude.length && checkPromo(excluded, targetPct).safe && excluded.exclude.length < 4) out.push({ kind: "exclude", value: exclude, promo: excluded });
 
-  const pcts = Array.from({ length: promo.pct - 1 }, (_, i) => promo.pct - 1 - i).filter((p) => p >= 5);
+  const top = Math.min(promo.pct, 90); // inputs are clamped too; this keeps the search bounded either way
+  const pcts = Array.from({ length: Math.max(top - 1, 0) }, (_, i) => top - 1 - i).filter((p) => p >= 5);
   const pct = pcts.find((p) => checkPromo({ ...promo, pct: p }, targetPct).safe) ?? null;
   out.push({ kind: "pct", value: pct, promo: pct ? { ...promo, pct } : null });
 

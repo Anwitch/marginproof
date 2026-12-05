@@ -6,7 +6,7 @@ import { Check, Copy, ShieldCheck, TrendingDown } from "lucide-react";
 import { axis, chartColor, ChartContainer, ChartTooltipContent, motion, pctTick, type ChartConfig } from "@/components/chart";
 import { Explanation } from "@/components/explanation";
 import { AiIcon } from "@/components/icons";
-import { Badge, Button, copy, cx, Input, PageHeader, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui";
+import { Badge, Button, copy, cx, DemoPill, Input, PageHeader, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui";
 import { formatPct, formatRp } from "@/lib/format";
 import { channelLabel, checkPromo, classLabel, promoToText, suggestFixes, understandPromo, type Promo, type PromoChannel, type Understood } from "@/lib/promo";
 import { clearPendingPrompt, peekPendingPrompt } from "@/lib/prompt-store";
@@ -63,6 +63,12 @@ export default function CheckPage() {
   const [run, setRun] = useState(0);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  /** Every change to the promo goes through here, so "Saved"/"Copied" never carry over to a different promo. */
+  const updatePromo = (next: Promo) => {
+    setPromo(next);
+    setSaved(false);
+    setCopied(false);
+  };
   const timers = useRef<number[]>([]);
 
   const advance = () => {
@@ -83,7 +89,7 @@ export default function CheckPage() {
     const r = understandPromo(value);
     setText(value);
     setRead(r);
-    setPromo(r.promo);
+    updatePromo(r.promo);
     setRun((n) => n + 1);
     setPhase("reading");
     advance();
@@ -92,13 +98,15 @@ export default function CheckPage() {
   const result = checkPromo(promo);
   const fixes = suggestFixes(promo);
   const worst = result.worst;
+  // Orders that don't get the voucher but are under the rule anyway: a pricing problem, not this promo's.
+  const underWithoutVoucher = result.results.filter((r) => !r.eligible && r.net_rp < r.target_rp);
   const fees = worst?.steps.filter((s) => s.kind === "fee") ?? [];
   // "the admin fee {Admin fee 8%}, the free-shipping programme {…} and the processing fee {…}"
   const feeList = new Intl.ListFormat("en", { type: "conjunction" }).format(
     fees.map((f) => `the ${f.label.replace(/\s[\d.]+%$/, "").toLowerCase()} {${f.label}}`),
   );
   const template = worst
-    ? `On ${worst.cart.label}, your voucher takes {Your voucher}. Then ${feeList} go to ${channelLabel[promo.channel]}, and the products cost {Product cost (HPP)}. The order ends at {net}.`
+    ? `On ${worst.cart.label}, ${worst.discount_rp > 0 ? "your voucher takes {Your voucher}. Then " : "there is no voucher, yet "}${feeList} go to ${channelLabel[promo.channel]}, and the products cost {Product cost (HPP)}. The order ends at {net}.`
     : "";
   const chart = result.results.map((r) => ({
     name: r.cart.label.replace(/ \(.*\)/, ""),
@@ -157,7 +165,7 @@ export default function CheckPage() {
               <ReadSentence text={text} understood={read.understood} animate={phase === "reading" || run > 0} />
               <div className="mt-4 rounded-panel border border-hairline px-3.5 py-1">
                 <Field label="Where" htmlFor="promo-where">
-                  <Select value={promo.channel} onValueChange={(v) => setPromo({ ...promo, channel: v as PromoChannel })}>
+                  <Select value={promo.channel} onValueChange={(v) => updatePromo({ ...promo, channel: v as PromoChannel })}>
                     <SelectTrigger id="promo-where" size="sm" className="w-[148px]">
                       <SelectValue>{(v) => channelLabel[v as PromoChannel]}</SelectValue>
                     </SelectTrigger>
@@ -171,13 +179,13 @@ export default function CheckPage() {
                   </Select>
                 </Field>
                 <Field label="Discount (%)" htmlFor="promo-pct">
-                  <Input id="promo-pct" type="number" min={1} max={90} value={promo.pct} onChange={(e) => setPromo({ ...promo, pct: Number(e.target.value) || 0 })} className={numberCls} />
+                  <Input id="promo-pct" type="number" min={1} max={90} value={promo.pct} onChange={(e) => updatePromo({ ...promo, pct: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })} className={numberCls} />
                 </Field>
                 <Field label="Max discount (Rp)" htmlFor="promo-cap">
-                  <Input id="promo-cap" type="number" min={0} step={1000} value={promo.cap_rp ?? ""} placeholder="No cap" onChange={(e) => setPromo({ ...promo, cap_rp: e.target.value ? Number(e.target.value) : null })} className={numberCls} />
+                  <Input id="promo-cap" type="number" min={0} step={1000} value={promo.cap_rp ?? ""} placeholder="No cap" onChange={(e) => updatePromo({ ...promo, cap_rp: Number(e.target.value) > 0 ? Number(e.target.value) : null })} className={numberCls} />
                 </Field>
                 <Field label="Minimum spend (Rp)" htmlFor="promo-min">
-                  <Input id="promo-min" type="number" min={0} step={1000} value={promo.minSpend_rp} onChange={(e) => setPromo({ ...promo, minSpend_rp: Number(e.target.value) || 0 })} className={numberCls} />
+                  <Input id="promo-min" type="number" min={0} step={1000} value={promo.minSpend_rp} onChange={(e) => updatePromo({ ...promo, minSpend_rp: Math.max(0, Number(e.target.value) || 0) })} className={numberCls} />
                 </Field>
                 {promo.exclude.length > 0 && (
                   <Field label="Left out">
@@ -206,15 +214,26 @@ export default function CheckPage() {
             ) : (
               <div className="px-5 py-5">
                 <div key={`${result.safe}-${result.failing.length}`} className="animate-settle">
-                  <Badge tone={result.safe ? "safe" : "loss"}>{result.safe ? "Safe to publish" : "Loses money"}</Badge>
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge tone={result.safe ? "safe" : "loss"}>{result.safe ? "Passes your 10% rule" : "Loses money"}</Badge>
+                    <DemoPill />
+                  </div>
                   <p className="mt-3 text-[22px] display">
-                    {result.safe ? "Every order keeps your 10% margin." : `${result.failing.length} of ${result.results.length} kinds of orders break your 10% rule.`}
+                    {result.safe
+                      ? "Every order that gets this voucher keeps your 10% margin."
+                      : `${result.failing.length} of ${result.results.length} kinds of orders break your 10% rule.`}
                   </p>
                   <p className="mt-1 text-[13.5px] text-muted">
                     {result.safe
                       ? `Checked on ${channelLabel[promo.channel]} fees with your product costs.`
                       : `Worst: ${worst!.cart.label}, ending at ${formatRp(worst!.net_rp)}.`}
                   </p>
+                  {underWithoutVoucher.length > 0 && (
+                    <p className="mt-2 rounded-[8px] bg-review-bg px-3 py-2 text-[12.5px] text-review">
+                      Not caused by this promo: {underWithoutVoucher.length} kind{underWithoutVoucher.length > 1 ? "s" : ""} of order already{" "}
+                      {underWithoutVoucher.length > 1 ? "sit" : "sits"} under 10% without the voucher ({underWithoutVoucher.map((r) => r.cart.label).join("; ")}). Check those prices in Safe prices.
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-4">
@@ -243,7 +262,7 @@ export default function CheckPage() {
 
                 {result.safe && JSON.stringify(promo) !== JSON.stringify(read.promo) && (
                   <div className="mt-4 animate-settle rounded-panel border border-safe/25 bg-safe-bg/50 p-4">
-                    <p className="text-[12.5px] font-medium text-safe">Safe version of your promo</p>
+                    <p className="text-[12.5px] font-medium text-safe">Your promo, adjusted to pass your 10% rule</p>
                     <p className="mt-1 text-[15px] font-medium text-ink">{promoToText(promo)}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button variant="secondary" icon={copied ? Check : Copy} className="h-9 px-3 text-[13px]" onClick={() => copy(promoToText(promo), setCopied)}>
@@ -269,11 +288,11 @@ export default function CheckPage() {
             )}
           </section>
 
-          {/* Ways to make it safe */}
+          {/* Ways to make it pass */}
           {phase === "done" && !result.safe && (
             <section className="animate-rise lg:col-span-2" style={{ animationDelay: "120ms" }}>
               <p className="mb-2.5 text-[13.5px] font-medium">
-                Ways to make it safe <span className="font-normal text-muted">· each one re-checked on every kind of order</span>
+                Ways to make it pass <span className="font-normal text-muted">· each one re-checked on every kind of order</span>
               </p>
               <div className="grid gap-3 md:grid-cols-3">
                 {fixes.map((f) => {
@@ -302,7 +321,7 @@ export default function CheckPage() {
                       </p>
                       <p className="mt-1.5 flex-1 text-[13.5px] text-muted">{body}</p>
                       {usable && f.promo && (
-                        <Button variant="secondary" icon={Check} className="mt-3 h-9 self-start px-3 text-[13px]" onClick={() => setPromo(f.promo!)}>
+                        <Button variant="secondary" icon={Check} className="mt-3 h-9 self-start px-3 text-[13px]" onClick={() => updatePromo(f.promo!)}>
                           Use this
                         </Button>
                       )}

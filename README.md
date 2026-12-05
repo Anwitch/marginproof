@@ -22,7 +22,7 @@ npm test        # margin maths, promo reading and explanation checks
 What to try, in order:
 
 1. **Home** → type a promo idea, or click an example, e.g. *"Voucher toko 15% maks Rp30rb, min belanja Rp50rb di Shopee"*.
-2. **Check a promo** → the AI highlights what it understood, the margin engine checks 7 kinds of carts against Shopee fees, and you get the losing order, why it loses, and fixes that are verified safe (one click to apply).
+2. **Check a promo** → the AI highlights what it understood, the margin engine checks 7 kinds of carts against Shopee fees, and you get the losing order, why it loses, and fixes that are re-checked to pass your 10% rule (one click to apply).
 3. **Losing orders** → confirmed leaks with a price-and-fee waterfall. Hover a number in the AI explanation to light up its bar.
 4. **Fee changes** → paste a marketplace fee announcement; the AI turns it into a change and shows only the new leaks.
 5. **Fix studio** → pick fixes, keep the promos you want ("golden carts"), and re-check to reach *"No leak within the modelled rules"*.

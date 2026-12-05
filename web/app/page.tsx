@@ -12,7 +12,6 @@ import { AreaGradient, axis, pctTick, chartColor, ChartCard, ChartContainer, Cha
 import { Button, cx, PageHeader, Segmented } from "@/components/ui";
 import { channels, channelName, feeEvents, feeTimeline } from "@/lib/mock/workspace";
 import { findings } from "@/lib/mock/findings";
-import { leak5 } from "@/lib/mock/fixes";
 import type { ChannelId } from "@/lib/types";
 
 const feeConfig = {
@@ -79,7 +78,7 @@ function FeeChart() {
 
 function LeaksByChannel() {
   const { status } = useCheck();
-  const count = (id: ChannelId) => (status === "clean" ? 0 : findings.filter((f) => f.channel === id).length + (leak5.channel === id ? 1 : 0));
+  const count = (id: ChannelId) => (status === "clean" ? 0 : findings.filter((f) => f.channel === id).length);
   const data = channels.map((c) => ({ channel: channelName(c.id), leaks: count(c.id) }));
   const total = data.reduce((s, d) => s + d.leaks, 0);
 
@@ -215,7 +214,7 @@ export default function HomePage() {
       <div className="mb-6 grid gap-3 md:grid-cols-3">
         <AttentionCard
           href="/findings"
-          value={clean ? "0" : "4"}
+          value={clean ? "0" : String(findings.length)}
           tone={clean ? "safe" : "loss"}
           title={clean ? "No orders lose money" : "Orders that lose money"}
           sub={clean ? "Every leak is closed within the modelled rules." : "Each one confirmed on a real checkout, with the exact cart."}

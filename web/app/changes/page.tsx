@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import { axis, WrapTick, chartColor, ChartContainer, ChartLegend, ChartTooltipContent, grid, motion, pctTick, type ChartConfig } from "@/components/chart";
 import { ArrowRight, LoaderCircle, ShieldCheck } from "lucide-react";
-import { Badge, Button, Card, cx, PageHeader, Pill } from "@/components/ui";
+import { Badge, Button, Card, cx, DemoPill, PageHeader, Pill } from "@/components/ui";
 import { announcementSample, changes, readAnnouncement } from "@/lib/mock/changes";
 import { AiIcon } from "@/components/icons";
 import { channelName } from "@/lib/mock/workspace";
@@ -32,10 +32,12 @@ export default function ChangesPage() {
       const r = readAnnouncement(note);
       setFound(r);
       setReading(false);
-      setSelected(r.changeId);
+      const id = r.changeId;
+      if (!id) return; // nothing we track: the message says so, and the current result stays as it was
+      setSelected(id);
       setRunning(true);
       setTimeout(() => {
-        setChecked(r.changeId);
+        setChecked(id);
         setRunning(false);
       }, 700);
     }, 900);
@@ -101,7 +103,9 @@ export default function ChangesPage() {
             {reading
               ? "Reading the announcement…"
               : found
-                ? `The AI found the platform, the fee, the old and new values and the date. Matched to: ${changes.find((c) => c.id === found.changeId)?.name}.`
+                ? found.changeId
+                  ? `The AI found the platform, the fee, the old and new values and the date. Matched to: ${changes.find((c) => c.id === found.changeId)?.name}.`
+                  : "The AI read it, but this isn't a fee change MarginProof tracks yet, so nothing was checked. Pick a change below, or paste another announcement."
                 : "From WhatsApp, email or a news site. The AI finds the platform, the fee, the old and new values and the date."}
           </p>
           {found && !reading ? (
@@ -144,7 +148,7 @@ export default function ChangesPage() {
           })}
         </div>
 
-        <Card title={change ? `Result · ${change.name}` : "Result"} delay={80} className={cx("transition-opacity duration-300", running && "opacity-50")}>
+        <Card title={change ? `Result · ${change.name}` : "Result"} actions={<DemoPill />} delay={80} className={cx("transition-opacity duration-300", running && "opacity-50")}>
           {change && (
             <div className="px-5 pb-6">
               <div className="flex flex-wrap gap-2">

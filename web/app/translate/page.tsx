@@ -104,7 +104,7 @@ export default function TranslatePage() {
     <>
       <PageHeader
         title="Your promos, in plain words."
-        description="Everything that decides an order\u2019s price, from your shops, your brief and your contracts. The AI reads the parts written in everyday language; every rule shows the exact words it came from."
+        description="Everything that decides an order’s price, from your shops, your brief and your contracts. The AI reads the parts written in everyday language; every rule shows the exact words it came from."
         action={
           <Button icon={AiIcon} onClick={() => setRun((r) => r + 1)}>
             Translate again
@@ -191,7 +191,7 @@ export default function TranslatePage() {
                   </span>
                 </div>
 
-                <p className="mt-2 text-[13.5px] text-body">\u201c{r.source.text.slice(...r.source.span)}\u201d</p>
+                <p className="mt-2 text-[13.5px] text-body">“{r.source.text.slice(...r.source.span)}”</p>
                 {r.status !== "not_modelled" && (
                   <details className="group/d mt-2.5">
                     <summary className="w-fit cursor-pointer list-none text-[12.5px] font-medium text-muted transition-colors duration-160 hover:text-ink">

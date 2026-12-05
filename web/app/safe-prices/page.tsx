@@ -21,7 +21,7 @@ function exportCsv() {
   }
   const url = URL.createObjectURL(new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }));
   Object.assign(document.createElement("a"), { href: url, download: "kopi-senja-safe-prices.csv" }).click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1_000); // revoking right after click() can cancel the download
 }
 
 export default function SafePricesPage() {

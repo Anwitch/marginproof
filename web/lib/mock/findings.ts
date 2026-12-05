@@ -86,4 +86,23 @@ export const findings: Finding[] = [
     },
     curl: curl("b2b", `{"sku":"BN-1KG","qty":24}`, `"REP5"`),
   },
+  {
+    id: 5,
+    channel: "tiktok",
+    rule: "Net margin ≥ 10%",
+    targetPct: 10,
+    cart: ["1× Hand grinder", "TT10"],
+    steps: [
+      { label: "Gross", kind: "gross", amount_rp: 385_000 },
+      { label: "TT10 voucher (seller)", kind: "discount", amount_rp: -38_500 },
+      { label: "Commission 6%", kind: "fee", amount_rp: -20_790 },
+      { label: "Logistics fee (7 kg)", kind: "fee", amount_rp: -140_000 },
+      { label: "Product cost (HPP)", kind: "cost", amount_rp: -240_000 },
+    ],
+    explanation: {
+      en: "Since TikTok Shop raised its logistics cap on 18 May, a 7 kg grinder pays a logistics fee of {Logistics fee (7 kg)}. With your voucher {TT10 voucher (seller)} and the commission {Commission 6%} on top, the order ends at {net}.",
+      id: "Sejak TikTok Shop menaikkan batas biaya logistik pada 18 Mei, grinder 7 kg kena biaya logistik {Logistics fee (7 kg)}. Ditambah voucher Anda {TT10 voucher (seller)} dan komisi {Commission 6%}, pesanan ini berakhir di {net}.",
+    },
+    curl: curl("tiktok", `{"sku":"GR-HAND","qty":1}`, `"TT10"`),
+  },
 ];

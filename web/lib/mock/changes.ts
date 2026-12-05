@@ -77,7 +77,13 @@ export const announcementSample =
  */
 export function readAnnouncement(text: string) {
   const t = text.toLowerCase();
-  const changeId = t.includes("tiktok") ? "tiktok-logistics" : t.includes("flash") ? "flash20-shopee" : "shopee-gox";
+  const changeId: string | null = t.includes("tiktok")
+    ? "tiktok-logistics"
+    : t.includes("flash")
+      ? "flash20-shopee"
+      : t.includes("shopee") && /gratis ongkir|free.?shipping|gox|xtra/.test(t)
+        ? "shopee-gox"
+        : null; // not a change we track: say so instead of guessing
   const spans = [/tiktok shop|shopee|tokopedia/i, /\d{1,2}\s+(mei|may|januari|juni|juli|desember|des)\s+\d{4}/i, /dari\s+rp[\d.]+/i, /menjadi\s+rp[\d.]+/i, /biaya\s+\w+/i]
     .map((re) => re.exec(text))
     .filter((m): m is RegExpExecArray => !!m)

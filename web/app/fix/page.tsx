@@ -6,16 +6,13 @@ import { chartColor, ChartCard, ChartContainer, motion } from "@/components/char
 import { Check, FileDown, LoaderCircle, ShieldCheck, TriangleAlert, WandSparkles } from "lucide-react";
 import { useCheck } from "@/components/check-state";
 import { Badge, Button, ButtonLink, Card, Checkbox, cx, PageHeader } from "@/components/ui";
-import { fixes, goldenCarts, leak5, recommendedFixes } from "@/lib/mock/fixes";
+import { fixes, goldenCarts, recommendedFixes } from "@/lib/mock/fixes";
 import { findings } from "@/lib/mock/findings";
 import { campaign, channelName, evidence, seller } from "@/lib/mock/workspace";
 import { formatRp, marginOf } from "@/lib/format";
 
 /** Every leak with its rupiah below the rule, in leak order. */
-const leaks = [
-  ...findings.map((f) => ({ id: f.id, label: `Leak ${f.id} · ${channelName(f.channel)}`, below_rp: marginOf(f.steps, f.targetPct).below_rp })),
-  leak5,
-];
+const leaks = findings.map((f) => ({ id: f.id, label: `Leak ${f.id} · ${channelName(f.channel)}`, below_rp: marginOf(f.steps, f.targetPct).below_rp }));
 
 function downloadEvidence(selected: string[]) {
   const lines = [
@@ -26,7 +23,6 @@ function downloadEvidence(selected: string[]) {
     "",
     "## Leaks closed",
     ...findings.map((f) => `- Leak ${f.id} (${f.channel}): ${formatRp(marginOf(f.steps, f.targetPct).net_rp)} per order before the fix`),
-    "- Leak 5 (tiktok): found by What changed",
     "",
     "## Fixes applied",
     ...fixes.filter((f) => selected.includes(f.id)).map((f) => `- ${f.sentence}`),
@@ -40,7 +36,7 @@ function downloadEvidence(selected: string[]) {
   ];
   const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/markdown" }));
   Object.assign(document.createElement("a"), { href: url, download: "marginproof-evidence.md" }).click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1_000); // revoking right after click() can cancel the download
 }
 
 export default function FixPage() {
@@ -49,7 +45,7 @@ export default function FixPage() {
   const running = status === "running";
   const broken = new Set(fixes.filter((f) => selected.includes(f.id) && f.breaks).map((f) => f.breaks));
   const closed = new Set(fixes.filter((f) => selected.includes(f.id)).flatMap((f) => f.closes));
-  const canApply = closed.size === 5 && broken.size === 0;
+  const canApply = closed.size === leaks.length && broken.size === 0;
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
@@ -90,7 +86,7 @@ export default function FixPage() {
             broken.size > 0 ? (
               <Badge tone="review">Breaks a golden cart</Badge>
             ) : (
-              <span className="num text-[13px] text-muted">{closed.size} of 5 leaks closed</span>
+              <span className="num text-[13px] text-muted">{closed.size} of {leaks.length} leaks closed</span>
             )
           }
         >

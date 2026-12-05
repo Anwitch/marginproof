@@ -27,7 +27,7 @@ const causes = (Object.keys(causeConfig) as (keyof typeof causeConfig)[]).map((k
   kind,
   value: -findings.flatMap((f) => f.steps).filter((s) => s.kind === kind).reduce((sum, s) => sum + s.amount_rp, 0),
   fill: causeConfig[kind].color,
-}));
+})).sort((a, b) => b.value - a.value);
 const causeTotal = causes.reduce((s, c) => s + c.value, 0);
 
 /** Where an order sits against its rule, on a −25%…+25% track. Rule label above, zero below: they never share a row. */
@@ -156,7 +156,7 @@ export default function FindingsPage() {
             <BarChart data={ranked.map((f) => ({ name: `Leak ${f.id} · ${channelName(f.channel)}`, margin: Number(f.m.marginPct.toFixed(1)), f }))} margin={{ top: 22, left: 0, right: 60 }}>
               <CartesianGrid {...grid} />
               <XAxis dataKey="name" {...axis} interval={0} height={46} tick={<WrapTick />} />
-              <YAxis {...axis} width={44} domain={[-15, 15]} ticks={[-15, -10, -5, 0, 5, 10, 15]} tickFormatter={pctTick} />
+              <YAxis {...axis} width={44} domain={[-20, 15]} ticks={[-20, -10, 0, 10]} tickFormatter={pctTick} />
               <ReferenceLine y={0} stroke="var(--color-hairline-strong)" />
               <ReferenceLine y={10} stroke={chartColor.primary} strokeDasharray="4 4" label={{ value: "10% rule", position: "right", fontSize: 11, fill: chartColor.primary }} />
               <ChartTooltip cursor={{ fill: "var(--color-wash)" }} content={<ChartTooltipContent format={(v) => formatPct(v)} />} />
@@ -170,7 +170,7 @@ export default function FindingsPage() {
           </ChartContainer>
         </ChartCard>
 
-        <ChartCard title="What eats the margin" description="Taken out of all leaking orders, before product cost" takeaway={`${Math.round((causes[0].value / causeTotal) * 100)}% comes from stacked discounts`} sub="Fees and shipping make up the rest" delay={100}>
+        <ChartCard title="What eats the margin" description="Taken out of all leaking orders, before product cost" takeaway={`${Math.round((causes[0].value / causeTotal) * 100)}% comes from ${causeConfig[causes[0].kind].label.toLowerCase()}`} sub={`Then ${causes.slice(1).filter((c) => c.value > 0).map((c) => `${causeConfig[c.kind].label.toLowerCase()} ${Math.round((c.value / causeTotal) * 100)}%`).join(", ")}`} delay={100}>
           <div className="relative">
             <ChartContainer config={causeConfig} className="h-[180px]">
               <PieChart>

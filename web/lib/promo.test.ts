@@ -29,6 +29,13 @@ test("V15 as written breaks the rule; Rp85.000 minimum spend fixes it", () => {
   assert.equal(pct?.value, null, "the cheapest carts lose even at 5%, so lowering the discount alone cannot help");
 });
 
+test("no voucher (0%) or an absurd discount never breaks the checker", () => {
+  const zero = { channel: "shopee" as const, pct: 0, cap_rp: null, minSpend_rp: 50_000, exclude: [] };
+  const worst = checkPromo(zero).worst;
+  assert.ok(worst && !worst.steps.some((s) => s.label === "Your voucher"), "no voucher step when the discount is zero");
+  assert.doesNotThrow(() => suggestFixes({ ...zero, pct: 1e9 }));
+});
+
 test("a fixed promo can be written back and read again", () => {
   const fixed = { channel: "shopee" as const, pct: 15, cap_rp: 30_000, minSpend_rp: 85_000, exclude: [] };
   const text = promoToText(fixed);

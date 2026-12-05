@@ -17,6 +17,3 @@ export const goldenCarts: GoldenCart[] = [
   { id: "G2", cart: "Rp160.000 order shipped to Java", expect: "Free shipping still applies" },
   { id: "G3", cart: "Rp100.000 beans order on Shopee with V15", expect: "V15 still applies" },
 ];
-
-/** Leak 5 (TikTok grinder after the cap rise): revenue Rp346.500, target Rp34.650, net −Rp54.290 → Rp88.940 below the rule. */
-export const leak5 = { id: 5, channel: "tiktok" as const, label: "Leak 5 · TikTok Shop", below_rp: 88_940 };

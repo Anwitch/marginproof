@@ -7,6 +7,7 @@ import { HomeIcon, PromoCheckIcon, ConnectIcon, TranslateIcon, ChangesIcon, Find
 import { useCheck } from "./check-state";
 import { Button, cx, DemoPill, Kbd, toneDot, Tooltip } from "./ui";
 import { campaign, claimCopy, seller } from "@/lib/mock/workspace";
+import { findings } from "@/lib/mock/findings";
 import { formatRp } from "@/lib/format";
 
 type NavItem = { href: string; label: string; icon: IconComponent; count?: "leaks"; ai?: boolean };
@@ -80,7 +81,7 @@ function Rail({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: () =>
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const c = claimCopy[status];
-  const leaks = status === "leaks" ? 4 : 0;
+  const leaks = status === "leaks" ? findings.length : 0;
 
   // ⌘K / Ctrl+K jumps to the rail search.
   useEffect(() => {
