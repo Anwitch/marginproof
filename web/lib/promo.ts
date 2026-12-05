@@ -37,7 +37,7 @@ function toRp(num: string, unit?: string) {
 
 /** Understand a promo written in plain Indonesian or English. Returns the promo and what was recognised where. */
 export function understandPromo(text: string): { promo: Promo; understood: Understood[] } {
-  const promo: Promo = { channel: "shopee", pct: 10, cap_rp: null, minSpend_rp: 0, exclude: [] };
+  const promo: Promo = { channel: "shopee", pct: 10, cap_rp: null, minSpend_rp: 0, exclude: [], quota: null };
   const understood: Understood[] = [];
   // "Rp30rb" · "30rb" · "50.000" (a plain number needs thousands dots or 4+ digits, so "15" in "15%" never matches)
   const amount = String.raw`(?:rp\.?\s?(?<a>[\d.,]+)\s*(?<au>rb|ribu|k|jt|juta)?|(?<b>[\d.,]+)\s*(?<bu>rb|ribu|k|jt|juta)\b|(?<c>\d{1,3}(?:\.\d{3})+|\d{4,}))`;
@@ -58,6 +58,11 @@ export function understandPromo(text: string): { promo: Promo; understood: Under
     promo.minSpend_rp = rpOf(min.groups);
     understood.push({ field: "minSpend_rp", label: "Minimum spend", value: `Rp${promo.minSpend_rp.toLocaleString("id-ID")}`, span: [min.index, min.index + min[0].length] });
   }
+  const quota = /(?:kuota|quota|limit|untuk)\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:voucher|pemakaian|uses|pembeli|buyers)?/i.exec(text);
+  if (quota) {
+    promo.quota = Number(quota[1].replace(/[.,]/g, ""));
+    understood.push({ field: "quota", label: "Quota", value: `${promo.quota.toLocaleString("en-US")} uses`, span: [quota.index, quota.index + quota[0].length] });
+  }
   const ch = /(shopee|tiktok(?:\s?shop)?|toko sendiri|own store|website|shopify)/i.exec(text);
   if (ch) {
     const w = ch[1].toLowerCase();
@@ -73,7 +78,7 @@ export const channelLabel: Record<PromoChannel, string> = { shopee: "Shopee", ti
 export function promoToText(p: Promo): string {
   const rb = (v: number) => (v % 1000 === 0 ? `Rp${v / 1000}rb` : `Rp${v.toLocaleString("id-ID")}`);
   const where = { shopee: "di Shopee", tiktok: "di TikTok Shop", own_store: "di toko sendiri" }[p.channel];
-  const parts = [`Voucher toko ${p.pct}%`, p.cap_rp ? `maks ${rb(p.cap_rp)}` : "", p.minSpend_rp ? `min belanja ${rb(p.minSpend_rp)}` : "", where];
+  const parts = [`Voucher toko ${p.pct}%`, p.cap_rp ? `maks ${rb(p.cap_rp)}` : "", p.minSpend_rp ? `min belanja ${rb(p.minSpend_rp)}` : "", where, p.quota ? `kuota ${p.quota.toLocaleString("id-ID")}` : ""];
   const out = parts.filter(Boolean).join(" ");
   return p.exclude.length ? `${out}, kecuali ${p.exclude.map((c) => classLabelId[c]).join(" dan ")}` : out;
 }

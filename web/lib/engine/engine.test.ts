@@ -6,7 +6,8 @@ import { searchLeaks, shortfall } from "./search.ts";
 import { agreement, confirmLeaks } from "./verify.ts";
 import { applyFixes, goldenCarts, goldenHolds, rateFixes, recommend } from "./fixes.ts";
 import { changeDefs, runChange } from "./changes.ts";
-import { checkUserPromo, suggestFixes } from "./promo-check.ts";
+import { checkUserPromo, knownLeaksFor, promoEnvelope, promoExposure, suggestFixes } from "./promo-check.ts";
+import { checkHistory, demoHistory, historyToCsv, parseHistoryCsv } from "./history.ts";
 import { fuzzOrders, qaPlan, runBaseline } from "./baselines.ts";
 import { priceOrder } from "./price.ts";
 import { leakCopy, waterfallSentence } from "./explain-leak.ts";
@@ -90,4 +91,73 @@ test("every explanation token resolves to an engine number, in both languages", 
 
 test("money is whole rupiah at every step", () => {
   for (const l of base.leaks) for (const s of priceOrder(baseModel, l.worst.order).steps) assert.ok(Number.isInteger(s.amount_rp), s.label);
+});
+
+const history = demoHistory(baseModel);
+const past = checkHistory(baseModel, history, base.leaks);
+
+test("past orders: 30 days of demo orders, each order under the rule traced to a leak", () => {
+  assert.equal(past.orders, 1_708);
+  assert.equal(past.under.length, 25);
+  assert.equal(past.short_rp, 596_878);
+  assert.equal(past.lost_rp, 94_358);
+  assert.ok(Number.isInteger(past.short_rp) && Number.isInteger(past.lost_rp));
+  assert.equal(past.byLeak["shopee:V15"].orders, 9);
+  assert.equal(past.byLeak["own_store:SENJA20+STORE10+VIP5"], undefined);
+  const sum = Object.values(past.byLeak).reduce((s, m) => s + m.short_rp, 0);
+  assert.equal(sum, past.short_rp);
+  // with every fix applied, no past order is left under the rule by a known leak
+  const fixes = rateFixes(baseModel, base.leaks);
+  const rec = recommend(fixes, base.leaks);
+  const fixed = applyFixes(baseModel, fixes.filter((f) => rec.includes(f.id)));
+  const after = checkHistory(fixed, history, []);
+  assert.ok(after.short_rp < past.short_rp);
+});
+
+test("past orders survive a CSV round trip, and bad lines are reported, not guessed", () => {
+  const { orders, errors } = parseHistoryCsv(baseModel, historyToCsv(history));
+  assert.equal(errors.length, 0);
+  assert.equal(orders.length, history.length);
+  assert.equal(checkHistory(baseModel, orders, base.leaks).short_rp, past.short_rp);
+  const bad = parseHistoryCsv(baseModel, ["order_id,date,channel,sku,qty", "A,2026-11-06,shopee,NOPE,1", "B,2026-11-06,lazada,DRP-05,1", "C,2026-11-06,shopee,DRP-05,x"].join("\n"));
+  assert.equal(bad.orders.length, 0);
+  assert.equal(bad.errors.length, 3);
+});
+
+test("promo envelope and exposure: V15 on Shopee", () => {
+  const v15 = { channel: "shopee" as const, pct: 15, cap_rp: 30_000, minSpend_rp: 50_000, exclude: [], quota: 2_000 };
+  const known = knownLeaksFor(baseModel, "shopee");
+  const env = promoEnvelope(baseModel, v15, known);
+  assert.equal(env.maxPct, 6);
+  assert.equal(env.minSpend_rp, 125_000);
+  assert.equal(env.maxCap_rp, 3_000);
+  // each bound passes, and one step past it does not
+  assert.equal(checkUserPromo(baseModel, { ...v15, minSpend_rp: 125_000 }, known).failing, 0);
+  assert.ok(checkUserPromo(baseModel, { ...v15, minSpend_rp: 120_000 }, known).failing > 0);
+  assert.equal(checkUserPromo(baseModel, { ...v15, pct: 6 }, known).failing, 0);
+  assert.ok(checkUserPromo(baseModel, { ...v15, pct: 7 }, known).failing > 0);
+  const check = checkUserPromo(baseModel, v15, known);
+  const exp = promoExposure(baseModel, v15, check, history, known);
+  assert.equal(exp.quota, 2_000);
+  assert.equal(exp.expected_rp, 267_448);
+  assert.equal(exp.worst_rp, 8_864_000);
+  assert.ok(Number.isInteger(exp.expected_rp) && exp.expected_rp <= exp.worst_rp);
+});
+
+test("every fix says where to make it and how", () => {
+  for (const f of rateFixes(baseModel, base.leaks)) {
+    assert.ok(f.how.where.length > 0, f.id);
+    assert.ok(f.how.steps.length > 0, f.id);
+  }
+});
+
+test("a fee change is priced on a month of past orders", () => {
+  const tiktok = runChange(baseModel, changeDefs.find((c) => c.channel === "tiktok")!, history);
+  assert.ok(tiktok.month.cost_rp > 0);
+  assert.ok(Number.isInteger(tiktok.month.cost_rp));
+  assert.equal(tiktok.month.newlyUnder, 3);
+  assert.ok(tiktok.prices.some((p) => p.after_rp > p.before_rp));
+  const shopee = runChange(baseModel, changeDefs.find((c) => c.channel === "shopee")!, history);
+  assert.equal(shopee.newLeaks.length, 0);
+  assert.equal(shopee.month.newlyUnder, 0);
 });

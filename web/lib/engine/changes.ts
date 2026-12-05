@@ -5,6 +5,8 @@
 import { channelName, type ChannelId, type Model, type Order } from "./data.ts";
 import { priceOrder } from "./price.ts";
 import { contexts, MAX_UNITS, searchLeaks, type Leak } from "./search.ts";
+import { safePrice } from "./prices.ts";
+import type { PastOrder } from "./history.ts";
 
 export type ChangeDef = {
   id: string;
@@ -75,9 +77,31 @@ export type ChangeResult = {
   counts: Partial<Record<ChannelId, number>>;
   newLeaks: Leak[];
   impact: { product: string; before: number; after: number }[];
+  /** The last 30 days of orders on the channel, priced before and after. */
+  month: { orders: number; touched: number; cost_rp: number; newlyUnder: number };
+  /** Products whose safe price moves, with the new one. */
+  prices: { sku: string; product: string; current_rp: number; before_rp: number; after_rp: number }[];
 };
 
-export function runChange(model: Model, def: ChangeDef): ChangeResult {
+function monthOf(before: Model, after: Model, channel: ChannelId, history: PastOrder[]): ChangeResult["month"] {
+  let orders = 0;
+  let touched = 0;
+  let cost = 0;
+  let newlyUnder = 0;
+  for (const o of history) {
+    if (o.channel !== channel) continue;
+    orders++;
+    const b = priceOrder(before, o);
+    const a = priceOrder(after, o);
+    const d = b.net_rp - a.net_rp;
+    if (d !== 0) touched++;
+    cost += d;
+    if (b.ok && !a.ok) newlyUnder++;
+  }
+  return { orders, touched, cost_rp: cost, newlyUnder };
+}
+
+export function runChange(model: Model, def: ChangeDef, history: PastOrder[] = []): ChangeResult {
   const before = def.before(model);
   const after = def.after(model);
   const old = new Set(searchLeaks(before).leaks.map((l) => l.key));
@@ -90,7 +114,12 @@ export function runChange(model: Model, def: ChangeDef): ChangeResult {
     .sort((a, b) => b.before - b.after - (a.before - a.after))
     .slice(0, 4)
     .map((r) => ({ ...r, before: Number(r.before.toFixed(1)), after: Number(r.after.toFixed(1)) }));
-  return { def, counts, newLeaks, impact };
+  const prices = model.catalog.flatMap((c) => {
+    const b = safePrice(before, c.sku, def.channel);
+    const a = safePrice(after, c.sku, def.channel);
+    return b && a && a.safe_rp !== b.safe_rp ? [{ sku: c.sku, product: c.name, current_rp: a.current_rp, before_rp: b.safe_rp, after_rp: a.safe_rp }] : [];
+  });
+  return { def, counts, newLeaks, impact, month: monthOf(before, after, def.channel, history), prices: prices.sort((x, y) => y.after_rp - y.before_rp - (x.after_rp - x.before_rp)) };
 }
 
 export const describeChange = (def: ChangeDef) => `${def.name} (${channelName[def.channel]})`;

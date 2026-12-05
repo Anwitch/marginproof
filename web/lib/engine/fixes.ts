@@ -18,9 +18,13 @@ export const goldenCarts: GoldenCart[] = [
 
 export const goldenHolds = (model: Model, g: GoldenCart) => priceOrder(model, g.order).applied.includes(g.keeps);
 
+/** Where the seller makes the change, and the clicks to get there. */
+export type How = { where: string; steps: string[] };
+
 export type Fix = {
   id: string;
   sentence: string;
+  how: How;
   target: string; // leak key it is made for
   cost: "Low cost" | "Medium cost";
   apply: (m: Model) => Model;
@@ -49,6 +53,21 @@ function smallest(grid: number[], works: (v: number) => boolean): number | null 
   return grid[lo];
 }
 
+const console_: Record<ChannelId, string> = {
+  own_store: "Shopify admin",
+  shopee: "Shopee Seller Centre",
+  tiktok: "TikTok Shop Seller Center",
+  b2b: "Café contract with Kafe Teduh",
+};
+const voucherPath: Record<ChannelId, string> = {
+  own_store: "Discounts",
+  shopee: "Marketing Centre → Vouchers",
+  tiktok: "Marketing → Promotions → Vouchers",
+  b2b: "",
+};
+const productsIn = (m: Model, cls: string, ch: ChannelId) =>
+  m.catalog.filter((c) => c.cls === cls && c.price[ch] !== undefined).map((c) => c.name).join(", ");
+
 const range = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 
 /** Candidate fixes for one leak. Families are keyed by the leak's rules; unknown leaks get none (shown as "no automatic fix"). */
@@ -64,7 +83,15 @@ export function candidatesFor(model: Model, leak: Leak): Fix[] {
     if (promo.kind === "order" && leak.cause.length === 1) {
       const from = promo.minSpend_rp ?? 0;
       const v = smallest(range(from + 5_000, 400_000, 5_000), (x) => closes(editPromo(model, id, (p) => ({ ...p, minSpend_rp: x })), leak));
-      if (v) out.push({ id: `${id}-min`, target: leak.key, cost: "Low cost", sentence: `Raise the ${id} minimum spend from ${rp(from)} to ${rp(v)}`, apply: (m) => editPromo(m, id, (p) => ({ ...p, minSpend_rp: v })) });
+      if (v)
+        out.push({
+          id: `${id}-min`,
+          target: leak.key,
+          cost: "Low cost",
+          sentence: `Raise the ${id} minimum spend from ${rp(from)} to ${rp(v)}`,
+          how: { where: console_[ch], steps: [voucherPath[ch], `Open ${id} and choose Edit`, `Set the minimum spend to ${rp(v)}`, "Save"] },
+          apply: (m) => editPromo(m, id, (p) => ({ ...p, minSpend_rp: v })),
+        });
     }
     // Leave the leaking product class out of the voucher.
     if (promo.kind === "order") {
@@ -72,7 +99,14 @@ export function candidatesFor(model: Model, leak: Leak): Fix[] {
       for (const c of cls) {
         const edit = (m: Model) => editPromo(m, id, (p) => ({ ...p, exclude: [...(p.exclude ?? []), c] }));
         if (closes(edit(model), leak)) {
-          out.push({ id: `${id}-exclude-${c}`, target: leak.key, cost: "Low cost", sentence: `Leave ${clsLabel[c]} out of ${id}`, apply: edit });
+          out.push({
+            id: `${id}-exclude-${c}`,
+            target: leak.key,
+            cost: "Low cost",
+            sentence: `Leave ${clsLabel[c]} out of ${id}`,
+            how: { where: console_[ch], steps: [voucherPath[ch], `Open ${id} and choose Edit`, "Set the voucher to specific products", `Remove ${productsIn(model, c, ch)}`, "Save"] },
+            apply: edit,
+          });
           break;
         }
       }
@@ -81,8 +115,23 @@ export function candidatesFor(model: Model, leak: Leak): Fix[] {
     if (promo.kind === "product" && promo.combines.order && leak.cause.some((r) => model.promos.find((p) => p.id === r)?.kind === "order")) {
       const edit = (m: Model) => editPromo(m, id, (p) => ({ ...p, combines: { ...p.combines, order: false } }));
       const names = leak.cause.filter((r) => model.promos.find((p) => p.id === r)?.kind === "order").map((r) => model.promos.find((p) => p.id === r)!.label);
-      if (closes(edit(model), leak)) out.push({ id: `${id}-combine`, target: leak.key, cost: "Low cost", sentence: `Stop ${id} combining with order discounts (${names.join(", ")})`, apply: edit });
-      out.push({ id: `${id}-drop`, target: leak.key, cost: "Low cost", sentence: `Remove the ${id} code entirely`, apply: (m) => editPromo(m, id, () => null) });
+      if (closes(edit(model), leak))
+        out.push({
+          id: `${id}-combine`,
+          target: leak.key,
+          cost: "Low cost",
+          sentence: `Stop ${id} combining with order discounts (${names.join(", ")})`,
+          how: { where: console_[ch], steps: ["Discounts", `Open ${id}`, "Under Combinations, clear Order discounts", "Save"] },
+          apply: edit,
+        });
+      out.push({
+        id: `${id}-drop`,
+        target: leak.key,
+        cost: "Low cost",
+        sentence: `Remove the ${id} code entirely`,
+        how: { where: console_[ch], steps: ["Discounts", `Open ${id}`, "Deactivate the discount"] },
+        apply: (m) => editPromo(m, id, () => null),
+      });
     }
   }
 
@@ -91,8 +140,24 @@ export function candidatesFor(model: Model, leak: Leak): Fix[] {
     const zoneName = zone[0].toUpperCase() + zone.slice(1);
     const set = (m: Model, v: number | null) => ({ ...m, freeShipping: { ...m.freeShipping, zoneThreshold: { ...m.freeShipping.zoneThreshold, [zone]: v } } });
     const v = smallest(range(model.freeShipping.threshold_rp + 50_000, 2_000_000, 50_000), (x) => closes(set(model, x), leak));
-    if (v) out.push({ id: "freeship-zone", target: leak.key, cost: "Medium cost", sentence: `Raise the free-shipping threshold for ${zoneName} to ${rp(v)}`, apply: (m) => set(m, v) });
-    out.push({ id: "freeship-zone-off", target: leak.key, cost: "Medium cost", sentence: `Stop free shipping to ${zoneName}`, apply: (m) => set(m, null) });
+    const ship = ["Settings → Shipping and delivery", `Open the shipping zone for ${zoneName}`];
+    if (v)
+      out.push({
+        id: "freeship-zone",
+        target: leak.key,
+        cost: "Medium cost",
+        sentence: `Raise the free-shipping threshold for ${zoneName} to ${rp(v)}`,
+        how: { where: console_.own_store, steps: [...ship, `Edit the free rate: orders from ${rp(v)}`, "Save"] },
+        apply: (m) => set(m, v),
+      });
+    out.push({
+      id: "freeship-zone-off",
+      target: leak.key,
+      cost: "Medium cost",
+      sentence: `Stop free shipping to ${zoneName}`,
+      how: { where: console_.own_store, steps: [...ship, "Delete the free rate", "Save"] },
+      apply: (m) => set(m, null),
+    });
   }
 
   if (has("REP5") && has("REBATE6")) {
@@ -106,7 +171,21 @@ export function candidatesFor(model: Model, leak: Leak): Fix[] {
     }
     if (best !== null) {
       const v = best;
-      out.push({ id: "rep-cap", target: leak.key, cost: "Medium cost", sentence: v === 0 ? "No rep discount once the quarterly rebate applies" : `Cap the rep discount at ${v}% once the quarterly rebate applies`, apply: (m) => capped(m, v) });
+      out.push({
+        id: "rep-cap",
+        target: leak.key,
+        cost: "Medium cost",
+        sentence: v === 0 ? "No rep discount once the quarterly rebate applies" : `Cap the rep discount at ${v}% once the quarterly rebate applies`,
+        how: {
+          where: console_.b2b,
+          steps: [
+            v === 0 ? "Add to the discount clause: the rep discount does not apply to orders that earn the quarterly rebate" : `Add to the discount clause: on orders that earn the quarterly rebate, the rep discount is at most ${v}%`,
+            "Send the amendment to Kafe Teduh for signature",
+            "Tell the sales reps",
+          ],
+        },
+        apply: (m) => capped(m, v),
+      });
     }
   }
 
@@ -118,7 +197,15 @@ export function candidatesFor(model: Model, leak: Leak): Fix[] {
     if (s && s.safe_rp > s.current_rp) {
       const v = s.safe_rp;
       const apply = (m: Model): Model => ({ ...m, catalog: m.catalog.map((c) => (c.sku === sku ? { ...c, price: { ...c.price, [ch]: v } } : c)) });
-      out.push({ id: `${sku}-price`, target: leak.key, cost: "Medium cost", sentence: `Raise the ${product.name.toLowerCase()} to ${rp(v)} on ${channelName[ch]}`, apply });
+      const productPath: Record<ChannelId, string> = { own_store: "Products", shopee: "Product → My Products", tiktok: "Products → Manage products", b2b: "" };
+      out.push({
+        id: `${sku}-price`,
+        target: leak.key,
+        cost: "Medium cost",
+        sentence: `Raise the ${product.name.toLowerCase()} to ${rp(v)} on ${channelName[ch]}`,
+        how: { where: console_[ch], steps: [productPath[ch], `Open ${product.name}`, `Set the price to ${rp(v)}`, "Save"] },
+        apply,
+      });
     }
   }
   return out;
