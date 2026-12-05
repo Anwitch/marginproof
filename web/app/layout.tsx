@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description: "Every voucher, every fee change, every cart, checked before you publish.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
