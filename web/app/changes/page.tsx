@@ -4,22 +4,25 @@ import { Fragment, useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import { axis, WrapTick, chartColor, ChartContainer, ChartLegend, ChartTooltipContent, grid, motion, pctTick, type ChartConfig } from "@/components/chart";
 import { ArrowRight, LoaderCircle, ShieldCheck } from "lucide-react";
-import { Badge, Button, Card, cx, DemoPill, PageHeader, Pill } from "@/components/ui";
+import { Badge, Button, Card, cx, DemoPill, PageHeader, Pill, td, th } from "@/components/ui";
 import { AiIcon } from "@/components/icons";
 import { useCheck } from "@/components/check-state";
 import { channelName, type ChannelId, type Model } from "@/lib/engine/data";
 import { announcementSample, changeDefs, readAnnouncement, runChange, type ChangeResult } from "@/lib/engine/changes";
 import { leakCopy, orderPills } from "@/lib/engine/explain-leak";
 import { priceOrder } from "@/lib/engine/price";
-import { formatPct } from "@/lib/format";
+import { formatCount, formatPct, formatRp } from "@/lib/format";
+import type { PastOrder } from "@/lib/engine/history";
 
 const changes = changeDefs;
-const results = new WeakMap<Model, Map<string, ChangeResult>>();
-function resultFor(model: Model, id: string) {
-  let byId = results.get(model);
-  if (!byId) results.set(model, (byId = new Map()));
+const results = new WeakMap<Model, WeakMap<PastOrder[], Map<string, ChangeResult>>>();
+function resultFor(model: Model, orders: PastOrder[], id: string) {
+  let byOrders = results.get(model);
+  if (!byOrders) results.set(model, (byOrders = new WeakMap()));
+  let byId = byOrders.get(orders);
+  if (!byId) byOrders.set(orders, (byId = new Map()));
   let r = byId.get(id);
-  if (!r) byId.set(id, (r = runChange(model, changes.find((c) => c.id === id)!)));
+  if (!r) byId.set(id, (r = runChange(model, changes.find((c) => c.id === id)!, orders)));
   return r;
 }
 const marginPct = (m: Model, order: Parameters<typeof priceOrder>[1]) => {
@@ -34,18 +37,28 @@ const impactConfig = {
 
 export default function ChangesPage() {
   const [selected, setSelected] = useState(changes[0].id);
-  const { model } = useCheck();
+  const { model, source } = useCheck();
   const [checked, setChecked] = useState<string>(changes[0].id);
-  const [done, setDone] = useState<{ model: Model; result: ChangeResult } | null>(null);
-  const result = done?.model === model && done.result.def.id === checked ? done.result : null;
+  const [done, setDone] = useState<{ model: Model; orders: PastOrder[]; result: ChangeResult } | null>(null);
+  const result = done?.model === model && done.orders === source.orders && done.result.def.id === checked ? done.result : null;
   const running = !result;
   const change = result?.def;
+  // Whole steps of 10 points from the lowest to the highest bar, never narrower than −20%…20%.
+  const yTicks = (() => {
+    const vals = (result?.impact ?? []).flatMap((d) => [d.before, d.after]);
+    const bottom = Math.min(-20, ...vals);
+    const top = Math.max(20, ...vals);
+    const step = top - bottom > 60 ? 20 : 10;
+    const lo = Math.floor(bottom / step) * step;
+    const hi = Math.ceil(top / step) * step;
+    return Array.from({ length: (hi - lo) / step + 1 }, (_, i) => lo + i * step);
+  })();
 
   // Each check runs the search twice (old rules, new rules); it starts after the frame paints.
   useEffect(() => {
-    const t = setTimeout(() => setDone({ model, result: resultFor(model, checked) }), 60);
+    const t = setTimeout(() => setDone({ model, orders: source.orders, result: resultFor(model, source.orders, checked) }), 60);
     return () => clearTimeout(t);
-  }, [checked, model]);
+  }, [checked, model, source]);
   const [note, setNote] = useState(announcementSample);
   const [reading, setReading] = useState(false);
   const [found, setFound] = useState<ReturnType<typeof readAnnouncement> | null>(null);
@@ -90,7 +103,7 @@ export default function ChangesPage() {
     <>
       <PageHeader
         title="See what a fee change costs you."
-        description="Marketplaces change fees often. Paste the announcement you received, or pick a change below, and see only the orders that start losing money because of it."
+        description="Paste a marketplace announcement, or pick a change below. You see what it costs each month on your real orders, the leaks it creates, and the prices that keep your margin."
         action={
           <Button icon={running ? LoaderCircle : ArrowRight} onClick={check} disabled={running} className={cx(running && "[&>svg]:animate-spin")}>
             {running ? "Checking…" : "Check this change"}
@@ -120,9 +133,9 @@ export default function ChangesPage() {
               ? "Reading the announcement…"
               : found
                 ? found.changeId
-                  ? `The AI found the platform, the fee, the old and new values and the date. Matched to: ${changes.find((c) => c.id === found.changeId)?.name}.`
-                  : "The AI read it, but this isn't a fee change MarginProof tracks yet, so nothing was checked. Pick a change below, or paste another announcement."
-                : "From WhatsApp, email or a news site. The AI finds the platform, the fee, the old and new values and the date."}
+                  ? `Matched to ${changes.find((c) => c.id === found.changeId)?.name}. The highlighted words are the platform, the fee, the values and the date.`
+                  : "This is not a fee MarginProof tracks, so nothing was checked. Pick a change below, or paste another announcement."
+                : "From WhatsApp, email or a news site. The AI picks out the platform, the fee, the old and new values and the date."}
           </p>
           {found && !reading ? (
             <Button variant="ghost" onClick={() => setFound(null)}>
@@ -175,6 +188,24 @@ export default function ChangesPage() {
                 ))}
               </div>
 
+              <div className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-panel border border-hairline bg-hairline">
+                <div className="bg-white px-4 py-3.5">
+                  <p className="text-[12px] text-muted">Cost per month</p>
+                  <p className={cx("mt-1 text-[22px] leading-none figure", result.month.cost_rp > 0 ? "text-loss" : "text-ink")}>{formatRp(result.month.cost_rp)}</p>
+                  <p className="mt-1.5 text-[12px] text-muted">On your last 30 days of {channelName[result.def.channel]} orders</p>
+                </div>
+                <div className="bg-white px-4 py-3.5">
+                  <p className="text-[12px] text-muted">Orders it touches</p>
+                  <p className="mt-1 text-[22px] leading-none figure">{formatCount(result.month.touched)}</p>
+                  <p className="mt-1.5 text-[12px] text-muted">of {formatCount(result.month.orders)} in 30 days</p>
+                </div>
+                <div className="bg-white px-4 py-3.5">
+                  <p className="text-[12px] text-muted">Pushed under your rule</p>
+                  <p className={cx("mt-1 text-[22px] leading-none figure", result.month.newlyUnder ? "text-loss" : "text-ink")}>{formatCount(result.month.newlyUnder)}</p>
+                  <p className="mt-1.5 text-[12px] text-muted">orders that kept it before</p>
+                </div>
+              </div>
+
               <div className="mt-5 rounded-panel border border-hairline p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[13.5px] font-medium">Net margin, old rules vs new rules</p>
@@ -184,7 +215,7 @@ export default function ChangesPage() {
                   <BarChart data={result!.impact} margin={{ left: 0, right: 60, top: 8 }} barGap={4}>
                     <CartesianGrid {...grid} />
                     <XAxis dataKey="product" {...axis} interval={0} height={46} tick={<WrapTick />} />
-                    <YAxis {...axis} width={44} domain={[-20, 20]} ticks={[-20, -10, 0, 10, 20]} tickFormatter={pctTick} />
+                    <YAxis {...axis} width={44} domain={[yTicks[0], yTicks[yTicks.length - 1]]} ticks={yTicks} tickFormatter={pctTick} />
                     <ReferenceLine y={0} stroke="var(--color-hairline-strong)" />
                     <ReferenceLine y={10} stroke={chartColor.primary} strokeDasharray="4 4" label={{ value: "10% rule", position: "right", fontSize: 11, fill: chartColor.primary }} />
                     <ChartTooltip cursor={{ fill: "var(--color-wash)" }} content={<ChartTooltipContent format={(v) => formatPct(v)} />} />
@@ -198,6 +229,35 @@ export default function ChangesPage() {
                 </ChartContainer>
                 <p className="mt-2 text-[12.5px] text-muted">Each product&apos;s lowest net margin on this channel, sold on its own under every allowed voucher. Red bars fall under your 10% rule after the change.</p>
               </div>
+
+              {result.prices.length > 0 && (
+                <div className="mt-5 overflow-hidden rounded-panel border border-hairline">
+                  <p className="px-4 pt-3.5 pb-2 text-[13.5px] font-medium">Safe prices after the change</p>
+                  <table className="w-full">
+                    <thead>
+                      <tr>
+                        <th className={th}>Product</th>
+                        <th className={cx(th, "text-right")}>Your price</th>
+                        <th className={cx(th, "text-right")}>Safe before</th>
+                        <th className={cx(th, "text-right")}>Safe after</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.prices.slice(0, 6).map((p) => (
+                        <tr key={p.sku}>
+                          <td className={cx(td, "text-[14px]")}>{p.product}</td>
+                          <td className={cx(td, "num text-right", p.current_rp < p.after_rp && "font-medium text-loss")}>{formatRp(p.current_rp)}</td>
+                          <td className={cx(td, "num text-right text-muted")}>{formatRp(p.before_rp)}</td>
+                          <td className={cx(td, "num text-right font-medium")}>{formatRp(p.after_rp)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {result.prices.some((p) => p.current_rp < p.after_rp) && (
+                    <p className="border-t border-hairline px-4 py-2.5 text-[12.5px] text-loss">Prices in red sit below their new safe price.</p>
+                  )}
+                </div>
+              )}
 
               {result!.newLeaks.length === 0 ? (
                 <div className="mt-6 rounded-panel bg-safe-bg/60 p-8 text-center">
