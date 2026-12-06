@@ -4,13 +4,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import { baseModel, type Model } from "@/lib/engine/data";
 import { applyFixes, type Fix } from "@/lib/engine/fixes";
 import { searchLeaks, type SearchResult } from "@/lib/engine/search";
-import { agreement, confirmLeaks, type Replay } from "@/lib/engine/verify";
+import { agreement, claimOf, confirmLeaks, type Claim, type Confirmed } from "@/lib/engine/verify";
 import { checkHistory, demoHistory, type HistoryResult, type PastOrder } from "@/lib/engine/history";
 
-export type CheckStatus = "idle" | "running" | "leaks" | "clean";
+export type CheckStatus = "idle" | "running" | "error" | Claim["kind"];
 
 export type CheckRun = SearchResult & {
-  confirmed: Map<string, { minimal: Replay; worst: Replay }>;
+  confirmed: Confirmed;
+  claim: Claim; // decided once, from the leaks, their replays and the edge-case agreement
   agreement: { total: number; agree: number; ms: number };
   history: HistoryResult; // the past orders, priced on the same rules
   at: Date;
@@ -24,6 +25,7 @@ type CheckState = {
   status: CheckStatus;
   model: Model;
   run: CheckRun | null;
+  error: string | null;
   applied: Fix[];
   source: OrderSource;
   setSource: (s: OrderSource | null) => void;
@@ -40,7 +42,9 @@ const MIN_VISIBLE_MS = 1_100;
 function check(model: Model, orders: PastOrder[]): CheckRun {
   const r = searchLeaks(model);
   const a = agreement(model);
-  return { ...r, confirmed: confirmLeaks(model, r.leaks), agreement: { total: a.total, agree: a.agree, ms: a.ms }, history: checkHistory(model, orders, r.leaks), at: new Date() };
+  const confirmed = confirmLeaks(model, r.leaks);
+  const agreed = { total: a.total, agree: a.agree, ms: a.ms };
+  return { ...r, confirmed, agreement: agreed, claim: claimOf({ leaks: r.leaks, confirmed, agreement: agreed }), history: checkHistory(model, orders, r.leaks), at: new Date() };
 }
 
 export function CheckProvider({ children }: { children: React.ReactNode }) {
@@ -48,6 +52,7 @@ export function CheckProvider({ children }: { children: React.ReactNode }) {
   const [run, setRun] = useState<CheckRun | null>(null);
   // The first check runs after the page paints, never during render: the search blocks the thread for a moment.
   const [running, setRunning] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [source, setSourceState] = useState<OrderSource>(demoSource);
   const model = useMemo(() => applyFixes(baseModel, applied), [applied]);
 
@@ -63,13 +68,20 @@ export function CheckProvider({ children }: { children: React.ReactNode }) {
 
   const go = useCallback(async (fixes: Fix[]) => {
     setRunning(true);
+    setError(null);
     const t0 = performance.now();
-    await wait(30); // let the "checking" state paint before the search blocks the thread
-    const next = check(applyFixes(baseModel, fixes), source.orders);
-    await wait(Math.max(0, MIN_VISIBLE_MS - (performance.now() - t0)));
-    setApplied(fixes);
-    setRun(next);
-    setRunning(false);
+    try {
+      await wait(30); // let the "checking" state paint before the search blocks the thread
+      const next = check(applyFixes(baseModel, fixes), source.orders);
+      await wait(Math.max(0, MIN_VISIBLE_MS - (performance.now() - t0)));
+      setApplied(fixes);
+      setRun(next);
+    } catch (e) {
+      // Keep the last good run on screen and say what failed; the buttons come back either way.
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRunning(false);
+    }
   }, [source]);
 
   useEffect(() => {
@@ -82,8 +94,8 @@ export function CheckProvider({ children }: { children: React.ReactNode }) {
   const applyAndCheck = useCallback((fixes: Fix[]) => go(fixes), [go]);
   const resetFixes = useCallback(() => go([]), [go]);
 
-  const status: CheckStatus = running ? "running" : !run ? "idle" : run.leaks.length ? "leaks" : "clean";
-  return <Ctx.Provider value={{ status, model, run, applied, source, setSource, runCheck, applyAndCheck, resetFixes }}>{children}</Ctx.Provider>;
+  const status: CheckStatus = running ? "running" : error && !run ? "error" : !run ? "idle" : run.claim.kind;
+  return <Ctx.Provider value={{ status, model, run, error, applied, source, setSource, runCheck, applyAndCheck, resetFixes }}>{children}</Ctx.Provider>;
 }
 
 export function useCheck() {

@@ -249,7 +249,7 @@ export default function HomePage() {
         <StatRow>
           <Stat label="Short of your rule · 30 days" value={formatRp(h.short_rp)} tone={h.short_rp ? "loss" : undefined} sub={`${formatCount(h.under.length)} of ${formatCount(h.orders)} orders`} />
           <Stat label="Lost outright · 30 days" value={formatRp(h.lost_rp)} tone={h.lost_rp ? "loss" : undefined} sub="Orders sold below cost" />
-          <Stat label="Leaks" value={String(leaks)} tone={leaks ? "loss" : "safe"} sub={leaks ? "Reproduced on the sandbox checkout" : "Within the modelled rules"} />
+          <Stat label="Leaks" value={String(leaks)} tone={leaks ? "loss" : clean ? "safe" : undefined} sub={leaks ? `${run?.claim.reproduced ?? 0} of ${leaks} reproduced on the sandbox checkout` : clean ? "Within the modelled rules" : "Model and checkout disagree"} />
           <Stat label="Prices below safe" value={String(below.length)} tone={below.length ? "loss" : undefined} sub="On Shopee" />
         </StatRow>
       )}
@@ -273,7 +273,7 @@ export default function HomePage() {
               href="/audit/fix"
               value={money(l.key).short_rp ? formatRp(money(l.key).short_rp) : formatRp(l.worst.priced.net_rp)}
               tone="loss"
-              title={leakCopy(l).title}
+              title={leakCopy(l, model).title}
               sub={
                 money(l.key).orders
                   ? `${money(l.key).orders} orders ${where[l.channel]} fell short of your rule in the last 30 days.`
@@ -302,7 +302,7 @@ export default function HomePage() {
           title="TikTok Shop cut its commission cap to Rp60.000"
           sub={
             feeNow
-              ? `${feeNow.month.cost_rp > 0 ? "Extra fees" : "Fees saved"} a month on your TikTok Shop orders since ${latestFeeChange.date}. ${feeNow.closedLeaks.length ? `It closes ${feeNow.closedLeaks.map((l) => leakCopy(l).title).join(", ")}, the leak the 18 May cap opened.` : feeNow.newLeaks.length ? "It creates a new leak." : "It creates no leak with your current fixes."}`
+              ? `${feeNow.month.cost_rp > 0 ? "Extra fees" : "Fees saved"} a month on your TikTok Shop orders since ${latestFeeChange.date}. ${feeNow.closedLeaks.length ? `It closes ${feeNow.closedLeaks.map((l) => leakCopy(l, model).title).join(", ")}, the leak the 18 May cap opened.` : feeNow.newLeaks.length ? "It creates a new leak." : "It creates no leak with your current fixes."}`
               : "Pricing your TikTok Shop orders under the new cap…"
           }
           cta="See what changed"

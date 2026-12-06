@@ -265,7 +265,7 @@ export default function ChangesPage() {
                   <ShieldCheck className="mx-auto text-safe" size={24} strokeWidth={1.5} />
                   <p className="mt-3 text-[19px] leading-snug display">This change creates no new leaks within the modelled rules.</p>
                   {result.closedLeaks.length > 0 && (
-                    <p className="mt-2 text-[14px] text-body">It closes {result.closedLeaks.map((l) => leakCopy(l).title).join(", ")}.</p>
+                    <p className="mt-2 text-[14px] text-body">It closes {result.closedLeaks.map((l) => leakCopy(l, model).title).join(", ")}.</p>
                   )}
                 </div>
               ) : (
@@ -278,7 +278,7 @@ export default function ChangesPage() {
                         <Badge tone="inactive" icon={false}>
                           {channelName[l.channel]}
                         </Badge>
-                        <span className="text-[14px] font-medium">{leakCopy(l).title}</span>
+                        <span className="text-[14px] font-medium">{leakCopy(l, model).title}</span>
                       </div>
                       <p className="mt-4 flex items-baseline gap-3">
                         <span className="text-[16px] text-muted figure">{formatPct(before, "en", true)}</span>
@@ -291,7 +291,7 @@ export default function ChangesPage() {
                           <Pill key={c}>{c}</Pill>
                         ))}
                       </div>
-                      <p className="mt-4 text-[15px] text-body">{leakCopy(l).why.en}</p>
+                      <p className="mt-4 text-[15px] text-body">{leakCopy(l, result.def.after(model)).why.en}</p>
                     </div>
                   );
                 })

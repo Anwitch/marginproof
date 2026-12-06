@@ -33,6 +33,8 @@ export function safePrice(model: Model, sku: string, channel: ChannelId): SafePr
   } else {
     // walk up to the first passing price
     while (p < current * 3 && !passesAt(model, sku, channel, p)) p += STEP;
+    // Nothing up to 3× the current price passes: say "not found" rather than return a failing price as safe.
+    if (!passesAt(model, sku, channel, p)) return null;
   }
   // Thresholds (minimum spends, free shipping) can make a lower price pass again: look a little further down.
   let scanned = false;

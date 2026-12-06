@@ -30,7 +30,7 @@ const Yes = () => <Check size={16} strokeWidth={2.25} className="text-safe" aria
 const No = () => <Minus size={16} className="text-faint" aria-label="No" />;
 
 export default function HowPage() {
-  const { run } = useCheck();
+  const { run, model } = useCheck();
   const hydrated = useHydrated();
   const [res, setRes] = useState<Results | null>(null);
   const [running, setRunning] = useState(false);
@@ -80,13 +80,13 @@ export default function HowPage() {
     : [];
 
   const modelled = rules.filter((r) => r.status === "modelled").length;
-  const confirmedCount = run ? run.leaks.filter((l) => run.confirmed.get(l.key)?.worst.agree).length : 0;
+  const confirmedCount = run?.claim.reproduced ?? 0;
   const steps = run
     ? [
         { title: "Read your rules", value: `${modelled} of ${rules.length}`, sub: "rules modelled from your shops, your brief, the café contract and the fee schedules", ai: true },
         { title: "Build one model", value: `${catalog.length} products`, sub: `and ${promos.length} promos across 4 channels, with dated fee versions, in whole rupiah`, ai: false },
         { title: "Check every cart", value: formatCount(run.evaluated), sub: hydrated ? `carts priced in ${formatMs(run.ms)}. ${formatCount(run.failing)} miss the margin rule.` : `carts priced. ${formatCount(run.failing)} miss the margin rule.`, ai: false },
-        { title: "Replay on a sandbox checkout", value: run.leaks.length ? `${confirmedCount} of ${run.leaks.length}` : "All agree", sub: `leaks reproduced. ${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree within Rp1.`, ai: false },
+        { title: "Replay on a sandbox checkout", value: run.leaks.length ? `${confirmedCount} of ${run.leaks.length}` : run.claim.kind === "clean" ? "All agree" : "Disagree", sub: `leaks reproduced. ${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree within Rp1.`, ai: false },
         { title: "Price your past orders", value: formatCount(run.history.orders), sub: `orders from the last 30 days. ${formatCount(run.history.under.length)} are under the rule, ${formatRp(run.history.short_rp)} short.`, ai: false },
         { title: "Explain and fix", value: String(run.leaks.length), sub: "leaks, each with a plain-language reason and the smallest fix that keeps your golden carts", ai: true },
       ]
@@ -215,7 +215,7 @@ export default function HowPage() {
                 {res.exhaustive.leaks.map((l) => (
                   <li key={l.key} className="flex flex-wrap items-center gap-3 border-t border-hairline px-5 py-3.5">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-medium">{leakCopy(l).title}</span>
+                      <span className="block text-[14px] font-medium">{leakCopy(l, model).title}</span>
                       <span className="text-[12.5px] text-muted">
                         {channelName[l.channel]} · {formatCount(l.carts)} of {formatCount(res.exhaustive.evaluated)} carts
                       </span>

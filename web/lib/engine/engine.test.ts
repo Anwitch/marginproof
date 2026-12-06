@@ -100,7 +100,7 @@ test("every explanation token resolves to an engine number, in both languages", 
         const parts = fillExplanation(waterfallSentence(f.priced.steps, l.channel, 10, lang), f.priced.steps, 10, lang);
         assert.ok(parts.some((p) => "token" in p), `${l.key} ${lang}`);
       }
-      assert.ok(leakCopy(l).why[lang].length > 0);
+      assert.ok(leakCopy(l, baseModel).why[lang].length > 0);
     }
   }
 });

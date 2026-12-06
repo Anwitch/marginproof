@@ -87,6 +87,21 @@ export default function LeaksPage() {
     );
   }
 
+  if (status === "discrepancy") {
+    return (
+      <>
+        {header}
+        <div className="animate-rise rounded-card border border-review/25 bg-review-bg/60 p-10 text-center">
+          <TriangleAlert className="mx-auto text-review" size={28} strokeWidth={1.5} />
+          <p className="mt-4 text-[28px] display">Model and checkout disagree. No claim yet.</p>
+          <p className="num mt-2 text-[14px] text-muted">
+            No leak found in {formatCount(run.evaluated)} carts, but only {formatCount(run.agreement.agree)} of {formatCount(run.agreement.total)} edge-case carts agree with the sandbox checkout. A rule is read differently by the two; it goes to repair.
+          </p>
+        </div>
+      </>
+    );
+  }
+
   if (status === "clean") {
     return (
       <>
@@ -113,10 +128,7 @@ export default function LeaksPage() {
   const ranked = [...run.leaks].sort((a, b) => money(b).short_rp - money(a).short_rp || shortfall(b.worst) - shortfall(a.worst));
   const h = run.history;
   const worstNet = Math.min(...ranked.map((l) => l.worst.priced.net_rp));
-  const confirmed = ranked.filter((l) => {
-    const c = run.confirmed.get(l.key);
-    return c?.minimal.agree && c.worst.agree;
-  }).length;
+  const confirmed = run.claim.reproduced;
   const causes = (Object.keys(causeConfig) as (keyof typeof causeConfig)[])
     .map((kind) => ({ kind, value: -ranked.flatMap((l) => l.worst.priced.steps).filter((s) => s.kind === kind).reduce((sum, s) => sum + s.amount_rp, 0), fill: causeConfig[kind].color }))
     .filter((c) => c.value > 0)
@@ -156,14 +168,14 @@ export default function LeaksPage() {
           className="lg:col-span-2"
           title="What each leak cost in the last 30 days"
           description="Rupiah your past orders fell short of the margin rule, per leak"
-          takeaway={ranked[0] && money(ranked[0]).short_rp > 0 ? `${leakCopy(ranked[0]).title} cost the most, ${formatRp(money(ranked[0]).short_rp)} across ${money(ranked[0]).orders} orders` : "None of your past orders hit a leak"}
+          takeaway={ranked[0] && money(ranked[0]).short_rp > 0 ? `${leakCopy(ranked[0], model).title} cost the most, ${formatRp(money(ranked[0]).short_rp)} across ${money(ranked[0]).orders} orders` : "None of your past orders hit a leak"}
           takeawayTone="loss"
           icon={TrendingDown}
           sub="Darker bars include orders sold below cost. Click a bar to open the leak."
           delay={60}
         >
           <ChartContainer config={moneyConfig} className="h-[250px]">
-            <BarChart layout="vertical" data={ranked.map((l) => ({ name: leakCopy(l).title, short: money(l).short_rp, l }))} margin={{ top: 8, left: 0, right: narrow ? 80 : 96 }}>
+            <BarChart layout="vertical" data={ranked.map((l) => ({ name: leakCopy(l, model).title, short: money(l).short_rp, l }))} margin={{ top: 8, left: 0, right: narrow ? 80 : 96 }}>
               <CartesianGrid {...grid} horizontal={false} vertical />
               <XAxis type="number" {...axis} tickFormatter={rpTick} />
               <YAxis type="category" dataKey="name" {...axis} width={narrow ? 120 : 230} interval={0} />
@@ -228,7 +240,7 @@ export default function LeaksPage() {
 
       <div className="flex flex-col gap-3">
         {ranked.map((l, i) => {
-          const copy = leakCopy(l);
+          const copy = leakCopy(l, model);
           const c = run.confirmed.get(l.key);
           const agreed = c?.minimal.agree && c.worst.agree;
           const target = targetPct[l.channel];
@@ -318,7 +330,7 @@ export default function LeaksPage() {
         })}
       </div>
 
-      <Drawer open={!!open} onClose={() => setOpen(null)} eyebrow={open ? `${leakCopy(open).title} · ${channelName[open.channel]}` : ""} title={shown ? `${formatRp(shown.priced.net_rp)} on this order` : ""}>
+      <Drawer open={!!open} onClose={() => setOpen(null)} eyebrow={open ? `${leakCopy(open, model).title} · ${channelName[open.channel]}` : ""} title={shown ? `${formatRp(shown.priced.net_rp)} on this order` : ""}>
         {open && shown && (
           <div className="space-y-7">
             <Segmented

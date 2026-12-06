@@ -82,12 +82,20 @@ function Rail({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: () =>
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const leaks = status === "leaks" ? (run?.leaks.length ?? 0) : 0;
-  // Exact claim wording: never "safe", "100%" or "guaranteed".
+  const claim = run?.claim;
+  const agreeLine = run ? `${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree` : "";
+  // Exact claim wording: never "safe", "100%" or "guaranteed". Counts come from the replays, not from the leak total.
   const c = {
     idle: { line: "Not checked yet", sub: "Run a margin check to start.", tone: "inactive" as const },
     running: { line: "Checking every cart…", sub: "4 channels", tone: "info" as const },
-    leaks: { line: "Leaks remain", sub: `${leaks} reproduced on the sandbox checkout`, tone: "loss" as const },
-    clean: { line: "No leak within the modelled rules", sub: run ? `${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree` : "", tone: "safe" as const },
+    error: { line: "The check stopped", sub: "Nothing was claimed. Try again.", tone: "review" as const },
+    leaks: {
+      line: "Leaks remain",
+      sub: `${claim?.reproduced ?? 0} of ${leaks} reproduced on the sandbox checkout${claim?.disputed ? ` · ${claim.disputed} disputed` : ""}`,
+      tone: "loss" as const,
+    },
+    discrepancy: { line: "Model and checkout disagree", sub: `${agreeLine}. No claim until they agree.`, tone: "review" as const },
+    clean: { line: "No leak within the modelled rules", sub: agreeLine, tone: "safe" as const },
   }[status];
   const short = run?.history.short_rp ?? 0;
 

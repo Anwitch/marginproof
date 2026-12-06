@@ -63,9 +63,9 @@ export function checkUserPromo(model: Model, u: UserPromo, known: Leak[] = known
       const pct = (priced.net_rp / priced.revenue_rp) * 100;
       let caused = false;
       if (!priced.ok) {
-        const cause = minimalCause(m, order, priced.applied);
-        const isKnown = known.some((l) => l.cause.every((r) => cause.includes(r)));
-        if (cause.includes(NEW) && !isKnown) {
+        // Already under only if the order still breaks the rule without the new voucher; otherwise the voucher caused it.
+        if (priceOrder(model, order).ok) {
+          const cause = minimalCause(m, order, priced.applied);
           caused = true;
           failing++;
           const f = { order, priced, cause };

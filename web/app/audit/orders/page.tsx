@@ -47,7 +47,7 @@ function OrdersView() {
   const h = run.history;
   const leakName = (k: string | null) => {
     const l = run.leaks.find((x) => x.key === k) ?? (baseLeaks ?? []).find((x) => x.key === k);
-    return l ? leakCopy(l).title : "Outside the searched carts";
+    return l ? leakCopy(l, model).title : "Outside the searched carts";
   };
   const leakKeys = Object.keys(h.byLeak).sort((a, b) => h.byLeak[b].short_rp - h.byLeak[a].short_rp);
   const rows = h.under.filter((r) => filter === "all" || (r.leak ?? "other") === filter);

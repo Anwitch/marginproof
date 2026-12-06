@@ -136,7 +136,9 @@ export default function CheckPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key is the promo
   }, [ready, key, model]);
   const envelope = env?.key === key ? env.env : {};
-  const safe = result?.failing === 0;
+  // A voucher no cart can use (0%, or a minimum nobody reaches) has nothing to pass: say so instead of a verdict.
+  const none = result?.ordersWithVoucher === 0;
+  const safe = result?.failing === 0 && !none;
   const worst = result?.worst ?? null;
   const template = worst ? waterfallSentence(worst.priced.steps, promo.channel, 10, "en") : "";
   const chart = (result?.byClass ?? []).map((c) => ({
@@ -250,22 +252,26 @@ export default function CheckPage() {
               <div className="px-5 py-5">
                 <div key={`${safe}-${result.failing}`} className="animate-settle">
                   <div className="flex items-center justify-between gap-2">
-                    <Badge tone={safe ? "safe" : "loss"}>{safe ? "Passes your 10% rule" : "Breaks your 10% rule"}</Badge>
+                    <Badge tone={none ? "inactive" : safe ? "safe" : "loss"}>{none ? "No cart gets this voucher" : safe ? "Passes your 10% rule" : "Breaks your 10% rule"}</Badge>
                     <DemoPill />
                   </div>
                   <p className="mt-3 text-[22px] display">
-                    {safe
+                    {none
+                      ? "No cart gets this voucher."
+                      : safe
                       ? "Every order that gets this voucher keeps your 10% margin."
                       : `${formatCount(result.failing)} of ${formatCount(result.ordersWithVoucher)} orders that get this voucher break your 10% rule.`}
                   </p>
                   <p className="mt-1 text-[13.5px] text-muted">
-                    {safe
+                    {none
+                      ? "Check the discount and the minimum spend: as written, no order on this channel qualifies."
+                      : safe
                       ? `${formatCount(result.ordersWithVoucher)} carts checked on ${channelLabel[promo.channel]} fees with your product costs.`
                       : `The costliest order (${orderPills(worst!.order, model).join(", ")}) keeps ${formatRp(worst!.priced.net_rp)}.`}
                   </p>
                   {result.alreadyUnder > 0 && (
                     <p className="mt-2 rounded-[8px] bg-review-bg px-3 py-2 text-[12.5px] text-review">
-                      {formatCount(result.alreadyUnder)} more orders fall under 10% because of a leak you already have ({result.knownLeaks.map((l) => leakCopy(l).title).join("; ")}). They are listed under Leaks, not counted here.
+                      {formatCount(result.alreadyUnder)} more orders fall under 10% because of a leak you already have ({result.knownLeaks.map((l) => leakCopy(l, model).title).join("; ")}). They are listed under Leaks, not counted here.
                     </p>
                   )}
                 </div>

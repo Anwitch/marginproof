@@ -59,6 +59,8 @@ export default function FixPage() {
   const broken = new Set(chosen.flatMap((f) => f.breaks));
   const closed = new Set(chosen.flatMap((f) => f.closes));
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  // Apply needs at least one pick and no golden cart broken (review of #30): a clean banner next to a broken golden cart misleads.
+  const canApply = chosen.length > 0 && broken.size === 0;
   const goldenNow = (id: string) => (isApplied ? goldenHolds(model, goldenCarts.find((g) => g.id === id)!) : !broken.has(id));
 
   return (
@@ -72,17 +74,25 @@ export default function FixPage() {
               Undo fixes
             </Button>
           ) : (
-            <Button icon={running ? LoaderCircle : WandSparkles} onClick={() => applyAndCheck(chosen)} disabled={running || chosen.length === 0} className={cx(running && "[&>svg]:animate-spin")}>
+            <Button icon={running ? LoaderCircle : WandSparkles} onClick={() => applyAndCheck(chosen)} disabled={running || !canApply} className={cx(running && "[&>svg]:animate-spin")}>
               {running ? "Checking every cart again…" : "Apply and check again"}
             </Button>
           )
         }
       />
 
+      {!isApplied && broken.size > 0 && (
+        <p className="mb-6 animate-rise rounded-panel bg-review-bg px-4 py-3 text-[13.5px] text-body">
+          Your picks break golden cart {[...broken].sort().join(", ")}. Pick another fix for that leak before applying.
+        </p>
+      )}
+
       {isApplied && run && !running && (
-        <div className={cx("mb-6 animate-rise rounded-card border p-8", run.leaks.length ? "border-loss/25 bg-loss-bg/40" : "border-safe/25 bg-safe-bg/60")}>
-          {run.leaks.length ? <TriangleAlert className="text-loss" size={26} strokeWidth={1.5} /> : <ShieldCheck className="text-safe" size={26} strokeWidth={1.5} />}
-          <p className="mt-4 text-[28px] display">{run.leaks.length ? `${run.leaks.length} leak${run.leaks.length > 1 ? "s" : ""} remain after these fixes.` : "No leak within the modelled rules."}</p>
+        <div className={cx("mb-6 animate-rise rounded-card border p-8", run.claim.kind === "clean" ? "border-safe/25 bg-safe-bg/60" : run.claim.kind === "discrepancy" ? "border-review/25 bg-review-bg/60" : "border-loss/25 bg-loss-bg/40")}>
+          {run.claim.kind === "clean" ? <ShieldCheck className="text-safe" size={26} strokeWidth={1.5} /> : <TriangleAlert className={run.claim.kind === "discrepancy" ? "text-review" : "text-loss"} size={26} strokeWidth={1.5} />}
+          <p className="mt-4 text-[28px] display">
+            {run.claim.kind === "leaks" ? `${run.leaks.length} leak${run.leaks.length > 1 ? "s" : ""} remain after these fixes.` : run.claim.kind === "discrepancy" ? "Model and checkout disagree. No claim yet." : "No leak within the modelled rules."}
+          </p>
           <p className="num mt-2 text-[14px] text-muted">
             Checked {formatCount(run.evaluated)} carts again · {formatCount(run.agreement.agree)} of {formatCount(run.agreement.total)} edge-case carts agree with the sandbox checkout ·{" "}
             {goldenCarts.filter((g) => goldenHolds(model, g)).length} of {goldenCarts.length} golden carts kept
@@ -90,7 +100,7 @@ export default function FixPage() {
           <p className="num mt-1 text-[14px] text-muted">
             {formatCount(run.history.under.length)} of {formatCount(run.history.orders)} past orders fall under your rule with these fixes
           </p>
-          {run.leaks.length > 0 && <p className="mt-2 text-[14px] text-body">Still open: {run.leaks.map((l) => `${leakCopy(l).title} (${channelName[l.channel]})`).join("; ")}. Undo, pick other fixes and check again.</p>}
+          {run.leaks.length > 0 && <p className="mt-2 text-[14px] text-body">Still open: {run.leaks.map((l) => `${leakCopy(l, model).title} (${channelName[l.channel]})`).join("; ")}. Undo, pick other fixes and check again.</p>}
           <div className="mt-6 flex flex-wrap gap-2">
             <ButtonLink href="/audit/evidence" icon={ArrowRight}>
               Open the evidence report
@@ -108,7 +118,7 @@ export default function FixPage() {
             <Card
               key={l.key}
               delay={i * 40}
-              title={`${leakCopy(l).title} · ${channelName[l.channel]}`}
+              title={`${leakCopy(l, model).title} · ${channelName[l.channel]}`}
               actions={closed.has(l.key) ? <Badge tone="safe">Closed by your picks</Badge> : <span className="num text-[13px] text-loss">{formatRp(-shortfall(l.worst))} below rule</span>}
             >
               <ul className="px-3 pb-3">
@@ -186,7 +196,7 @@ export default function FixPage() {
                   return (
                     <li key={l.key} className="flex items-center gap-2 text-[12.5px]">
                       <span className={cx("size-1.5 shrink-0 rounded-full", done ? "bg-safe" : "bg-loss")} />
-                      <span className="min-w-0 flex-1 truncate text-body">{leakCopy(l).title}</span>
+                      <span className="min-w-0 flex-1 truncate text-body">{leakCopy(l, model).title}</span>
                       <span className={cx("num shrink-0 font-medium", done ? "text-safe" : "text-loss")}>{done ? "Closed" : "Open"}</span>
                     </li>
                   );

@@ -1,54 +1,84 @@
 /**
  * Words for a leak. The AI writes the sentences as templates; every amount is a {token} filled from the engine's waterfall
- * (lib/explain.ts), so the words never carry a number of their own (ADR 0003). In the prototype the templates are
- * pre-written per leak; unknown leaks get the generic template.
+ * (lib/explain.ts), and the reason sentences read their thresholds from the model, so the words never carry a number of
+ * their own (ADR 0003). In the prototype the templates are pre-written per leak; unknown leaks get the generic template.
  */
-import { channelName, zoneLabel, type ChannelId, type Model, type Order } from "./data.ts";
+import { channelName, feeVersions, zoneLabel, type ChannelId, type Model, type Order } from "./data.ts";
+import { formatRp } from "../format.ts";
 import type { Step } from "./price.ts";
 import type { Leak } from "./search.ts";
 
 type Lang = "en" | "id";
 type Copy = { title: string; why: Record<Lang, string> };
 
-const known: Record<string, (l: Leak) => Copy> = {
-  "shopee:V15": () => ({
-    title: "V15 on small Shopee carts",
-    why: {
-      en: "V15 starts at Rp50.000, so it reaches small carts, where Shopee's fixed processing fee takes the biggest share.",
-      id: "V15 berlaku mulai Rp50.000, jadi ikut mengenai keranjang kecil, tempat biaya proses Shopee yang tetap paling terasa.",
-    },
-  }),
-  "own_store:SENJA20+STORE10+VIP5": () => ({
-    title: "SENJA20 stacked with the store-wide 10% and VIP",
-    why: {
-      en: "SENJA20 and the store-wide 10% are both set to combine with other discounts, and VIP 5% stacks on top.",
-      id: "SENJA20 dan diskon toko 10% sama-sama diatur bisa digabung, lalu diskon VIP 5% ikut menumpuk.",
-    },
-  }),
-  "own_store:FREESHIP150": (l) => {
-    const zone = zoneLabel[l.worst.order.zone];
+const rp = formatRp;
+const promo = (m: Model, id: string) => m.promos.find((p) => p.id === id);
+/** "2026-05-18" → "18 May" / "18 Mei", from the fee version key itself. */
+const day = (key: string, lang: Lang) => new Date(`${key}T00:00:00`).toLocaleDateString(lang === "en" ? "en-GB" : "id-ID", { day: "numeric", month: "short" });
+
+// Every number in these sentences is read from the model, so a fix that moves a threshold moves the words (ADR 0003).
+const known: Record<string, (l: Leak, m: Model) => Copy> = {
+  "shopee:V15": (_, m) => {
+    const min = rp(promo(m, "V15")?.minSpend_rp ?? 0);
     return {
-      title: `Free shipping to ${zone}`,
+      title: "V15 on small Shopee carts",
       why: {
-        en: `Free shipping starts at Rp150.000 in every zone, and you pay the courier. Shipping to ${zone} costs far more per kilogram, so heavy orders just over the threshold fall under your rule.`,
-        id: `Gratis ongkir berlaku mulai Rp150.000 di semua zona, dan Anda yang membayar kurir. Ongkir per kilogram ke ${zone} jauh lebih mahal, jadi pesanan berat yang baru melewati batas jatuh di bawah aturan Anda.`,
+        en: `V15 starts at ${min}, so it reaches small carts, where Shopee's fixed processing fee takes the biggest share.`,
+        id: `V15 berlaku mulai ${min}, jadi ikut mengenai keranjang kecil, tempat biaya proses Shopee yang tetap paling terasa.`,
       },
     };
   },
-  "tiktok:TT10": () => ({
-    title: "TT10 on the espresso machine",
-    why: {
-      en: "From 18 May TikTok Shop capped its dynamic commission at Rp650.000 per item instead of Rp40.000, so the full 6% is charged on the Rp8.000.000 machine, and TT10 comes on top. The 16 Sep cut to Rp60.000 closes it.",
-      id: "Sejak 18 Mei batas komisi dinamis TikTok Shop naik dari Rp40.000 menjadi Rp650.000 per produk, jadi komisi 6% kena penuh pada mesin Rp8.000.000, lalu TT10 ikut memotong. Penurunan batas ke Rp60.000 pada 16 Sep menutupnya.",
-    },
-  }),
-  "b2b:REBATE6+REP5": () => ({
-    title: "Rep discount on top of the quarterly rebate",
-    why: {
-      en: "Above Rp5.000.000 the quarterly rebate applies, and the contract still lets the sales rep add a discount on top.",
-      id: "Di atas Rp5.000.000 rabat kuartalan berlaku, dan kontrak masih membolehkan tenaga penjual menambah diskon di atasnya.",
-    },
-  }),
+  "own_store:SENJA20+STORE10+VIP5": (_, m) => {
+    const vip = promo(m, "VIP5")?.pct ?? 0;
+    const store = promo(m, "STORE10")?.pct ?? 0;
+    return {
+      title: "SENJA20 stacked with the store-wide 10% and VIP",
+      why: {
+        en: `SENJA20 and the store-wide ${store}% are both set to combine with other discounts, and VIP ${vip}% stacks on top.`,
+        id: `SENJA20 dan diskon toko ${store}% sama-sama diatur bisa digabung, lalu diskon VIP ${vip}% ikut menumpuk.`,
+      },
+    };
+  },
+  "own_store:FREESHIP150": (l, m) => {
+    const zone = zoneLabel[l.worst.order.zone];
+    const from = rp(m.freeShipping.zoneThreshold[l.worst.order.zone] ?? m.freeShipping.threshold_rp);
+    return {
+      title: `Free shipping to ${zone}`,
+      why: {
+        en: `Free shipping starts at ${from} in every zone, and you pay the courier. Shipping to ${zone} costs far more per kilogram, so heavy orders just over the threshold fall under your rule.`,
+        id: `Gratis ongkir berlaku mulai ${from} di semua zona, dan Anda yang membayar kurir. Ongkir per kilogram ke ${zone} jauh lebih mahal, jadi pesanan berat yang baru melewati batas jatuh di bawah aturan Anda.`,
+      },
+    };
+  },
+  "tiktok:TT10": (l, m) => {
+    const versions = feeVersions.tiktok_commission;
+    const keys = Object.keys(versions) as (keyof typeof versions)[];
+    const now = m.fees.tiktok_commission;
+    const prev = keys[keys.indexOf(now) - 1] ?? now;
+    const next = keys[keys.indexOf(now) + 1];
+    const item = m.catalog.find((c) => c.sku === l.worst.order.items[0]?.sku);
+    const price = rp(item?.price.tiktok ?? 0);
+    const name = (item?.name ?? "item").toLowerCase();
+    const cap = (k: keyof typeof versions) => rp(versions[k].capPerItem_rp);
+    const en = `From ${day(now, "en")} TikTok Shop capped its dynamic commission at ${cap(now)} per item instead of ${cap(prev)}, so the full ${versions[now].pct}% is charged on the ${price} ${name}, and TT10 comes on top.`;
+    const id = `Sejak ${day(now, "id")} batas komisi dinamis TikTok Shop berubah dari ${cap(prev)} menjadi ${cap(now)} per produk, jadi komisi ${versions[now].pct}% kena penuh pada ${name} ${price}, lalu TT10 ikut memotong.`;
+    return {
+      title: `TT10 on the ${name}`,
+      why: next
+        ? { en: `${en} The ${day(next, "en")} cut to ${cap(next)} closes it.`, id: `${id} Penurunan batas ke ${cap(next)} pada ${day(next, "id")} menutupnya.` }
+        : { en, id },
+    };
+  },
+  "b2b:REBATE6+REP5": (_, m) => {
+    const over = rp(m.b2b.rebate_threshold_rp);
+    return {
+      title: "Rep discount on top of the quarterly rebate",
+      why: {
+        en: `Above ${over} the quarterly rebate applies, and the contract still lets the sales rep add a discount on top.`,
+        id: `Di atas ${over} rabat kuartalan berlaku, dan kontrak masih membolehkan tenaga penjual menambah diskon di atasnya.`,
+      },
+    };
+  },
   "shopee:FLASH20-SHP": () => ({
     title: "FLASH20 on Shopee drip bags",
     why: {
@@ -58,9 +88,9 @@ const known: Record<string, (l: Leak) => Copy> = {
   }),
 };
 
-export function leakCopy(l: Leak): Copy {
+export function leakCopy(l: Leak, model: Model): Copy {
   const k = known[l.key];
-  if (k) return k(l);
+  if (k) return k(l, model);
   const rules = l.cause.length ? l.cause.join(" + ") : "The list price";
   return {
     title: l.cause.length ? `${rules} on ${channelName[l.channel]}` : `Price too low on ${channelName[l.channel]}`,

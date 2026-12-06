@@ -145,15 +145,19 @@ export const describeChange = (def: ChangeDef) => `${def.name} (${channelName[de
  */
 export function readAnnouncement(text: string) {
   const t = text.toLowerCase();
-  const changeId: string | null = t.includes("tiktok")
-    ? /september|sep\b|rp60\.000/.test(t)
+  // Each tracked change needs its platform, its fee and the kind of change; anything else is not tracked, never guessed.
+  const commissionCap = t.includes("tiktok") && /komisi|commission/.test(t) && /batas|maks|cap\b|maximum/.test(t);
+  const changeId: string | null = commissionCap
+    ? /turun|cut|lower|rp60\.000|rp60rb/.test(t)
       ? "tiktok-commission-sep"
-      : "tiktok-commission-may"
-    : t.includes("flash")
+      : /naik|rais|increase|rp650\.000|rp650rb/.test(t)
+        ? "tiktok-commission-may"
+        : null
+    : /flash20/.test(t) && t.includes("shopee")
       ? "flash20-shopee"
-      : t.includes("shopee") && /gratis ongkir|free.?shipping|gox|xtra/.test(t)
+      : t.includes("shopee") && /gratis ongkir|free.?shipping|gox|xtra/.test(t) && /biaya|fee/.test(t)
         ? "shopee-gox"
-        : null; // a change MarginProof doesn't track: say so instead of guessing
+        : null;
   const spans = [/tiktok shop|shopee|tokopedia/i, /\d{1,2}\s+(mei|may|januari|juni|juli|september|sep|desember|des)\s+\d{4}/i, /dari\s+rp[\d.]+/i, /menjadi\s+rp[\d.]+/i, /biaya\s+\w+/i]
     .map((re) => re.exec(text))
     .filter((m): m is RegExpExecArray => !!m)

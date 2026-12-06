@@ -34,7 +34,8 @@ export default function EvidencePage() {
   const open = new Set(run.leaks.map((l) => l.key));
   const outside = rules.filter((r) => r.status !== "modelled");
   const modelled = rules.length - outside.length;
-  const clean = run.leaks.length === 0;
+  const clean = run.claim.kind === "clean";
+  const headline = clean ? "No leak within the modelled rules." : run.claim.kind === "discrepancy" ? "Model and checkout disagree. No claim yet." : `${run.leaks.length} leak${run.leaks.length > 1 ? "s" : ""} remain.`;
   const when = hydrated ? run.at.toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 
   function markdown() {
@@ -42,7 +43,7 @@ export default function EvidencePage() {
       `# Evidence report · ${seller.name}`,
       when && `Checked ${when}`,
       "",
-      `**Claim:** ${clean ? "No leak within the modelled rules." : `${run!.leaks.length} leak${run!.leaks.length > 1 ? "s" : ""} remain.`}`,
+      `**Claim:** ${headline}`,
       "",
       "## What was checked",
       `- ${formatCount(run!.evaluated)} carts, ${formatCount(run!.failing)} under the margin rule`,
@@ -53,7 +54,7 @@ export default function EvidencePage() {
       "## Leaks in the rules as imported",
       ...before.leaks.map((l) => {
         const m = before.history.byLeak[l.key];
-        return `- ${leakCopy(l).title} (${channelName[l.channel]}): costliest order ${formatRp(l.worst.priced.net_rp)}, ${formatRp(shortfall(l.worst))} below the rule; ${m ? `${m.orders} past orders, ${formatRp(m.short_rp)} short` : "no past orders"}. ${open.has(l.key) ? "Open" : "Closed"}.`;
+        return `- ${leakCopy(l, model).title} (${channelName[l.channel]}): costliest order ${formatRp(l.worst.priced.net_rp)}, ${formatRp(shortfall(l.worst))} below the rule; ${m ? `${m.orders} past orders, ${formatRp(m.short_rp)} short` : "no past orders"}. ${open.has(l.key) ? "Open" : "Closed"}.`;
       }),
       "",
       "## Fixes applied",
@@ -93,13 +94,13 @@ export default function EvidencePage() {
         }
       />
 
-      <section className={cx("mb-6 animate-rise rounded-card border p-8", clean ? "border-safe/25 bg-safe-bg/60" : "border-loss/25 bg-loss-bg/40")}>
-        {clean ? <ShieldCheck className="text-safe" size={26} strokeWidth={1.5} /> : <TriangleAlert className="text-loss" size={26} strokeWidth={1.5} />}
-        <p className="mt-4 text-[28px] display">{clean ? "No leak within the modelled rules." : `${run.leaks.length} leak${run.leaks.length > 1 ? "s" : ""} remain.`}</p>
+      <section className={cx("mb-6 animate-rise rounded-card border p-8", clean ? "border-safe/25 bg-safe-bg/60" : run.claim.kind === "discrepancy" ? "border-review/25 bg-review-bg/60" : "border-loss/25 bg-loss-bg/40")}>
+        {clean ? <ShieldCheck className="text-safe" size={26} strokeWidth={1.5} /> : <TriangleAlert className={run.claim.kind === "discrepancy" ? "text-review" : "text-loss"} size={26} strokeWidth={1.5} />}
+        <p className="mt-4 text-[28px] display">{headline}</p>
         <p className="mt-2 text-[14px] text-muted">
           {seller.name} · {when || "—"} · {applied.length ? `${applied.length} fixes applied` : "rules as imported"}
         </p>
-        {!clean && (
+        {run.claim.kind === "leaks" && (
           <ButtonLink href="/audit/fix" variant="secondary" className="mt-5 print:hidden">
             Choose fixes
           </ButtonLink>
@@ -164,7 +165,7 @@ export default function EvidencePage() {
                 return (
                   <tr key={l.key}>
                     <td className={cx(td, "py-3")}>
-                      <p className="font-medium">{leakCopy(l).title}</p>
+                      <p className="font-medium">{leakCopy(l, model).title}</p>
                       <p className="text-[12.5px] text-muted">{channelName[l.channel]}</p>
                     </td>
                     <td className={cx(td, "max-w-[260px] py-3 text-[13px] text-body")}>{orderPills(l.minimal.order, baseModel).join(" · ")}</td>

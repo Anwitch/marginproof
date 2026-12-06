@@ -16,8 +16,30 @@ export function replay(model: Model, order: Order): Replay {
   return { order, model_rp, checkout_rp, agree: Math.abs(model_rp - checkout_rp) <= 1 };
 }
 
-export function confirmLeaks(model: Model, leaks: Leak[]) {
+export type Confirmed = Map<string, { minimal: Replay; worst: Replay }>;
+
+export function confirmLeaks(model: Model, leaks: Leak[]): Confirmed {
   return new Map(leaks.map((l) => [l.key, { minimal: replay(model, l.minimal.order), worst: replay(model, l.worst.order) }]));
+}
+
+/** A leak counts as reproduced only when both its smallest and its costliest cart replay within Rp1 (AGENTS.md rule 4). */
+export const isReproduced = (confirmed: Confirmed, key: string) => {
+  const c = confirmed.get(key);
+  return !!c && c.minimal.agree && c.worst.agree;
+};
+
+export type Claim = { kind: "leaks" | "clean" | "discrepancy"; reproduced: number; disputed: number };
+
+/**
+ * The one place the claim is decided. "No leak within the modelled rules" needs no leak and every edge-case cart
+ * agreeing; with no leak but any disagreement (or nothing to agree on) it is a discrepancy, never a clean claim.
+ */
+export function claimOf(run: { leaks: Leak[]; confirmed: Confirmed; agreement: { total: number; agree: number } }): Claim {
+  const reproduced = run.leaks.filter((l) => isReproduced(run.confirmed, l.key)).length;
+  const disputed = run.leaks.length - reproduced;
+  if (run.leaks.length) return { kind: "leaks", reproduced, disputed };
+  const agreed = run.agreement.total > 0 && run.agreement.agree === run.agreement.total;
+  return { kind: agreed ? "clean" : "discrepancy", reproduced, disputed };
 }
 
 /** Rupiah thresholds the rules contain: minimum spends, caps (as the subtotal where they start to bind), free shipping, rebate. */
