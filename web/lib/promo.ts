@@ -35,6 +35,13 @@ function toRp(num: string, unit?: string) {
   return Math.round(u === "rb" || u === "ribu" || u === "k" ? n * 1_000 : u === "jt" || u === "juta" ? n * 1_000_000 : n);
 }
 
+/** Every rupiah amount written in a piece of text ("Rp30rb", "50.000", "1,5jt"), in whole rupiah. Code uses it to check
+ * that a value the AI read really is in the words it quotes. */
+export function amountsIn(text: string): number[] {
+  const re = /(?:rp\.?\s?([\d.,]+)\s*(rb|ribu|k|jt|juta)?|([\d.,]+)\s*(rb|ribu|k|jt|juta)\b|(\d{1,3}(?:\.\d{3})+|\d{4,}))/gi;
+  return [...text.matchAll(re)].map((m) => toRp(m[1] ?? m[3] ?? m[5] ?? "0", m[2] ?? m[4]));
+}
+
 /** Understand a promo written in plain Indonesian or English. Returns the promo and what was recognised where. */
 export function understandPromo(text: string): { promo: Promo; understood: Understood[] } {
   const promo: Promo = { channel: "shopee", pct: 10, cap_rp: null, minSpend_rp: 0, exclude: [], quota: null };

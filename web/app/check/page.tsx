@@ -10,6 +10,7 @@ import { Badge, Button, copy, cx, DemoPill, Input, PageHeader, Select, SelectCon
 import { formatPct, formatRp } from "@/lib/format";
 import { useCheck } from "@/components/check-state";
 import { channelLabel, classLabel, promoToText, understandPromo, type Promo, type PromoChannel, type Understood } from "@/lib/promo";
+import { readerLine, readPromo } from "@/lib/ai/client";
 import { checkUserPromo, envelopePart, knownLeaksFor, promoExposure, type Envelope, type EnvelopePart, type Exposure, type PromoCheck } from "@/lib/engine/promo-check";
 import type { Leak } from "@/lib/engine/search";
 import { leakCopy, orderPills, waterfallSentence } from "@/lib/engine/explain-leak";
@@ -88,13 +89,22 @@ export default function CheckPage() {
     return () => timers.current.forEach(clearTimeout);
   }, []);
 
-  function submit(value = text) {
-    const r = understandPromo(value);
+  // Who read the last text, and why a fallback happened, for the line under the progress bar.
+  const [reader, setReader] = useState<Parameters<typeof readerLine>[0]>(null);
+  const latest = useRef(0);
+
+  async function submit(value = text) {
+    const id = ++latest.current;
+    timers.current.forEach(clearTimeout);
     setText(value);
-    setRead(r);
-    updatePromo(r.promo);
-    setRun((n) => n + 1);
     setPhase("reading");
+    // The server reads with Gemini when it is configured, else the keyword reader; either way the same shape comes back.
+    const r = await readPromo(value);
+    if (id !== latest.current) return; // a newer submit won
+    setReader(r);
+    setRead(r.value);
+    updatePromo(r.value.promo);
+    setRun((n) => n + 1);
     advance();
   }
 
@@ -246,7 +256,7 @@ export default function CheckPage() {
                     style={{ "--fill-duration": `${phase === "reading" ? READ_MS : CHECK_MS}ms` } as React.CSSProperties}
                   />
                 </div>
-                <p className="mt-3 text-[12.5px] text-muted">Prototype: a keyword reader stands in for the AI. The engine does the maths.</p>
+                <p className="mt-3 text-[12.5px] text-muted">{readerLine(reader)}</p>
               </div>
             ) : (
               <div className="px-5 py-5">

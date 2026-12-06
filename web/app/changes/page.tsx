@@ -8,7 +8,9 @@ import { Badge, Button, Card, cx, DemoPill, PageHeader, Pill, td, th } from "@/c
 import { AiIcon } from "@/components/icons";
 import { useCheck } from "@/components/check-state";
 import { channelName, type ChannelId, type Model } from "@/lib/engine/data";
-import { announcementSample, changeDefs, readAnnouncement, runChange, type ChangeResult } from "@/lib/engine/changes";
+import { announcementSample, changeDefs, runChange, type ChangeResult } from "@/lib/engine/changes";
+import { readerLine, readFeeAnnouncement } from "@/lib/ai/client";
+import type { AnnouncementRead } from "@/lib/ai/tasks";
 import { leakCopy, orderPills } from "@/lib/engine/explain-leak";
 import { priceOrder } from "@/lib/engine/price";
 import { formatCount, formatPct, formatRp } from "@/lib/format";
@@ -62,20 +64,23 @@ export default function ChangesPage() {
   }, [checked, model, source]);
   const [note, setNote] = useState(announcementSample);
   const [reading, setReading] = useState(false);
-  const [found, setFound] = useState<ReturnType<typeof readAnnouncement> | null>(null);
+  const [reader, setReader] = useState<Parameters<typeof readerLine>[0]>(null);
+  const [found, setFound] = useState<AnnouncementRead | null>(null);
 
   function readNote() {
     setReading(true);
     setFound(null);
-    setTimeout(() => {
-      const r = readAnnouncement(note);
+    // The server reads with Gemini when configured (code then matches it to a fee version), else the keyword reader.
+    void readFeeAnnouncement(note).then((res) => {
+      const r = res.value;
       setFound(r);
+      setReader(res);
       setReading(false);
       const id = r.changeId;
       if (!id) return; // nothing we track: the message says so, and the current result stays as it was
       setSelected(id);
       setChecked(id);
-    }, 900);
+    });
   }
 
   const marked = (() => {
@@ -134,9 +139,9 @@ export default function ChangesPage() {
               ? "Reading the announcement…"
               : found
                 ? found.changeId
-                  ? `Matched to ${changes.find((c) => c.id === found.changeId)?.name}. The highlighted words are the platform, the fee, the values and the date.`
+                  ? `Matched to ${changes.find((c) => c.id === found.changeId)?.name}. The highlighted words are the platform, the fee, the values and the date. ${readerLine(reader)}`
                   : "This is not a fee MarginProof tracks, so nothing was checked. Pick a change below, or paste another announcement."
-                : "From WhatsApp, email or a news site. In this prototype a keyword reader picks out the platform, the fee, the values and the date; the AI reader comes next."}
+                : `From WhatsApp, email or a news site. ${readerLine(reader)}`}
           </p>
           {found && !reading ? (
             <Button variant="ghost" onClick={() => setFound(null)}>
