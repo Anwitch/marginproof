@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bar, BarChart, Cell, LabelList, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import { ArrowRight, Check, LoaderCircle, RotateCw } from "lucide-react";
-import { AiIcon } from "@/components/icons";
+import { AiIcon, ChangesIcon, EvidenceIcon, FindingsIcon, OrdersIcon, RunIcon, TranslateIcon } from "@/components/icons";
+import { rules } from "@/lib/mock/rules";
 import { setPendingPrompt } from "@/lib/prompt-store";
 import { useCheck, useHydrated } from "@/components/check-state";
 import { axis, chartColor, ChartCard, ChartContainer, ChartTooltipContent, motion, type ChartConfig } from "@/components/chart";
@@ -122,23 +123,34 @@ const connections = [
   },
 ];
 
-function AttentionCard({ href, value, tone, title, sub, cta, delay }: { href: string; value: string; tone: "loss" | "safe" | "ink"; title: string; sub: string; cta: string; delay: number }) {
+type InboxItem = { key: string; icon: React.ReactNode; title: string; sub: string; meta: string; value: string; tone: "loss" | "safe" | "review" | "ink"; valueSub: string; href: string; cta: string };
+
+/** One thing that changed or needs the seller, with its rupiah and one action. */
+function InboxRow({ item, delay }: { item: InboxItem; delay: number }) {
   return (
-    <Link
-      href={href}
-      className="group flex animate-rise flex-col rounded-card border border-hairline bg-white p-5 transition-[border-color,transform] duration-160 ease-out hover:border-hairline-strong active:scale-[.99]"
-      style={{ animationDelay: `${delay}ms` }}
-    >
-      <span key={value} className={cx("animate-settle text-[30px] leading-none figure", tone === "loss" ? "text-loss" : tone === "safe" ? "text-safe" : "text-ink")}>
-        {value}
-      </span>
-      <span className="mt-3 text-[14.5px] font-semibold tracking-[-0.02em]">{title}</span>
-      <span className="mt-1 flex-1 text-[13px] text-muted">{sub}</span>
-      <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-blue">
-        {cta}
-        <ArrowRight size={14} className="transition-transform duration-160 ease-out group-hover:translate-x-0.5" />
-      </span>
-    </Link>
+    <li className="animate-rise" style={{ animationDelay: `${delay}ms` }}>
+      <Link
+        href={item.href}
+        className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-4 rounded-card border border-hairline bg-white p-5 transition-[border-color,transform] duration-160 ease-out hover:border-hairline-strong active:scale-[.995] max-sm:grid-cols-[minmax(0,1fr)]"
+      >
+        <span className="grid size-9 place-items-center rounded-[10px] bg-wash text-muted max-sm:hidden">{item.icon}</span>
+        <span className="min-w-0">
+          <span className="block text-[15px] font-semibold tracking-[-0.02em]">{item.title}</span>
+          <span className="mt-1 block text-[13.5px] text-body">{item.sub}</span>
+          <span className="mt-2 block text-[12px] text-muted">{item.meta}</span>
+        </span>
+        <span className="text-right max-sm:text-left">
+          <span key={item.value} className={cx("block animate-settle text-[22px] leading-none figure", item.tone === "loss" ? "text-loss" : item.tone === "safe" ? "text-safe" : item.tone === "review" ? "text-review" : "text-ink")}>
+            {item.value}
+          </span>
+          <span className="mt-1 block text-[12px] text-muted">{item.valueSub}</span>
+          <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-blue">
+            {item.cta}
+            <ArrowRight size={14} className="transition-transform duration-160 ease-out group-hover:translate-x-0.5" />
+          </span>
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -190,17 +202,69 @@ export default function HomePage() {
     router.push("/check");
   }
 
+  // The inbox: what changed or needs the seller, each with its rupiah and one action. Built from the last run only.
+  const review = rules.filter((r) => r.status === "needs_review").length;
+  const items: InboxItem[] = [];
+  if (run && !running) {
+    for (const l of top) {
+      const m = money(l.key);
+      items.push({
+        key: l.key,
+        icon: <FindingsIcon size={18} />,
+        title: leakCopy(l, model).title,
+        sub: m.orders ? `${m.orders} orders ${where[l.channel]} fell short of your rule in the last 30 days.` : `Not in your past orders yet. Its costliest order nets ${formatRp(l.worst.priced.net_rp)}.`,
+        meta: `Found in the last check · ${run.claim.reproduced} of ${run.leaks.length} leaks reproduced on the sandbox checkout`,
+        value: m.short_rp ? formatRp(m.short_rp) : formatRp(l.worst.priced.net_rp),
+        valueSub: m.short_rp ? "short · 30 days" : "costliest order",
+        tone: "loss",
+        href: "/audit/fix",
+        cta: "Fix it",
+      });
+    }
+    if (run.claim.kind === "clean")
+      items.push({ key: "clean", icon: <EvidenceIcon size={18} />, title: "No leak within the modelled rules", sub: "Every cart was checked again with your fixes.", meta: `${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree`, value: "0", valueSub: "leaks", tone: "safe", href: "/audit/evidence", cta: "Open the evidence" });
+    if (run.claim.kind === "discrepancy")
+      items.push({ key: "disagree", icon: <RunIcon size={18} />, title: "The model and the sandbox checkout disagree", sub: "No claim until they agree. The carts that differ go to repair.", meta: `${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree`, value: formatCount(run.agreement.total - run.agreement.agree), valueSub: "carts differ", tone: "review", href: "/run", cta: "See the run" });
+    items.push({
+      key: "fee",
+      icon: <ChangesIcon size={18} />,
+      title: "TikTok Shop cut its commission cap to Rp60.000",
+      sub: feeNow
+        ? `${feeNow.closedLeaks.length ? `It closes ${feeNow.closedLeaks.map((l) => leakCopy(l, model).title).join(", ")}.` : feeNow.newLeaks.length ? "It creates a new leak." : "It creates no leak with your current rules."} Added as tiktok_commission@2026-09-16; the old version is kept.`
+        : "Pricing your TikTok Shop orders under the new cap…",
+      meta: `Fee announcement · ${latestFeeChange.date} · demo values`,
+      value: feeNow ? formatRp(Math.abs(feeNow.month.cost_rp)) : "—",
+      valueSub: feeNow && feeNow.month.cost_rp > 0 ? "extra a month" : "saved a month",
+      tone: feeNow && feeNow.month.cost_rp > 0 ? "loss" : "safe",
+      href: "/changes",
+      cta: "See what changed",
+    });
+    if (h)
+      items.push({ key: "orders", icon: <OrdersIcon size={18} />, title: `Past 30 days: ${formatCount(h.under.length)} of ${formatCount(h.orders)} orders fell short of your rule`, sub: `${formatRp(h.lost_rp)} of it was sold below cost. Each order is traced to the leak behind it.`, meta: source.demo ? "Demo orders from your shops" : source.name, value: formatRp(h.short_rp), valueSub: "short of your rule", tone: h.short_rp ? "loss" : "safe", href: "/audit/orders", cta: "See past orders" });
+    if (review)
+      items.push({ key: "review", icon: <TranslateIcon size={18} />, title: review > 1 ? `${review} rules wait for your answer` : "1 rule waits for your answer", sub: "The reader asked instead of guessing. They sit outside the claim until you answer.", meta: "Rule reader", value: `${review} of ${rules.length}`, valueSub: "need you", tone: "review", href: "/rules", cta: "Answer" });
+  }
+  const needs = items.filter((i) => i.tone === "loss" || i.tone === "review").length;
+
   return (
     <>
       <PageHeader
-        title={`Welcome back, ${seller.name}.`}
-        description={`Last checked at ${run && hydrated ? run.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—"} across your own store, Shopee, TikTok Shop and the café contract.`}
+        title={!run || running ? `Welcome back, ${seller.name}.` : needs ? `${needs} thing${needs > 1 ? "s" : ""} need${needs > 1 ? "" : "s"} you.` : "Nothing needs you right now."}
+        description={`MarginProof checks your promos, fee changes and orders, and lists what costs or saves rupiah. Last checked at ${run && hydrated ? run.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—"} across your own store, Shopee, TikTok Shop and the café contract.`}
         action={
           <Button variant="secondary" icon={running ? LoaderCircle : RotateCw} onClick={recheck} disabled={running} className={cx(running && "[&>svg]:animate-spin")}>
             {running ? "Checking…" : "Check again"}
           </Button>
         }
       />
+
+      <ul className="mb-6 grid gap-3" aria-label="Inbox">
+        {items.length ? (
+          items.map((it, i) => <InboxRow key={it.key} item={it} delay={40 + i * 40} />)
+        ) : (
+          <li className="rounded-card border border-hairline p-8 text-center text-[14px] text-muted">{running ? "Checking every cart…" : "No check has run yet."}</li>
+        )}
+      </ul>
 
       {/* Ask before you publish: the AI's main job, front and centre */}
       <section className="mb-6 animate-rise overflow-hidden rounded-card border border-blue/25 bg-[linear-gradient(180deg,var(--color-blue-soft),#fff_70%)]">
@@ -253,62 +317,6 @@ export default function HomePage() {
           <Stat label="Prices below safe" value={String(below.length)} tone={below.length ? "loss" : undefined} sub="On Shopee" />
         </StatRow>
       )}
-
-      <h2 className="mb-3 text-[15px] font-semibold tracking-[-0.02em]">Needs your attention</h2>
-      <div className="mb-6 grid gap-3 md:grid-cols-3">
-        {clean ? (
-          <AttentionCard
-            href="/audit/evidence"
-            value="0"
-            tone="safe"
-            title="No leak within the modelled rules"
-            sub="Every cart was checked again with your fixes."
-            cta="Open the evidence report"
-            delay={60}
-          />
-        ) : (
-          top.map((l, i) => (
-            <AttentionCard
-              key={l.key}
-              href="/audit/fix"
-              value={money(l.key).short_rp ? formatRp(money(l.key).short_rp) : formatRp(l.worst.priced.net_rp)}
-              tone="loss"
-              title={leakCopy(l, model).title}
-              sub={
-                money(l.key).orders
-                  ? `${money(l.key).orders} orders ${where[l.channel]} fell short of your rule in the last 30 days.`
-                  : `Not in your past orders yet. Its costliest order nets ${formatRp(l.worst.priced.net_rp)}.`
-              }
-              cta="Fix it"
-              delay={60 + i * 40}
-            />
-          ))
-        )}
-        {clean && (
-          <AttentionCard
-            href="/audit/orders"
-            value={h ? formatCount(h.under.length) : "—"}
-            tone={h?.under.length ? "loss" : "safe"}
-            title="Past orders under your rule"
-            sub="Priced again on your fixed rules."
-            cta="See past orders"
-            delay={100}
-          />
-        )}
-        <AttentionCard
-          href="/changes"
-          value={feeNow ? formatRp(Math.abs(feeNow.month.cost_rp)) : latestFeeChange.date}
-          tone={feeNow && feeNow.month.cost_rp > 0 ? "loss" : "ink"}
-          title="TikTok Shop cut its commission cap to Rp60.000"
-          sub={
-            feeNow
-              ? `${feeNow.month.cost_rp > 0 ? "Extra fees" : "Fees saved"} a month on your TikTok Shop orders since ${latestFeeChange.date}. ${feeNow.closedLeaks.length ? `It closes ${feeNow.closedLeaks.map((l) => leakCopy(l, model).title).join(", ")}, the leak the 18 May cap opened.` : feeNow.newLeaks.length ? "It creates a new leak." : "It creates no leak with your current fixes."}`
-              : "Pricing your TikTok Shop orders under the new cap…"
-          }
-          cta="See what changed"
-          delay={140}
-        />
-      </div>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <MoneyByChannel />

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { HomeIcon, PromoCheckIcon, ConnectIcon, TranslateIcon, ChangesIcon, EvidenceIcon, FindingsIcon, FixIcon, HowIcon, Mark, OrdersIcon, PanelIcon, SafePriceIcon, SearchIcon, SwitcherIcon, type IconComponent } from "./icons";
+import { InboxIcon, RunIcon, PromoCheckIcon, ConnectIcon, TranslateIcon, ChangesIcon, EvidenceIcon, FindingsIcon, FixIcon, HowIcon, Mark, OrdersIcon, PanelIcon, SafePriceIcon, SearchIcon, SwitcherIcon, type IconComponent } from "./icons";
 import { useCheck } from "./check-state";
 import { Button, cx, DemoPill, Kbd, toneDot, Tooltip } from "./ui";
 import { seller } from "@/lib/mock/workspace";
@@ -13,7 +13,7 @@ type NavItem = { href: string; label: string; icon: IconComponent; count?: "leak
 
 // Flat destinations grouped by the moment the seller is in; every row is one click away.
 const sections: { label?: string; items: NavItem[] }[] = [
-  { items: [{ href: "/", label: "Home", icon: HomeIcon }] },
+  { items: [{ href: "/", label: "Inbox", icon: InboxIcon }] },
   {
     label: "Before you publish",
     items: [
@@ -24,6 +24,7 @@ const sections: { label?: string; items: NavItem[] }[] = [
   {
     label: "Audit",
     items: [
+      { href: "/run", label: "Agent run", icon: RunIcon },
       { href: "/audit", label: "Leaks", icon: FindingsIcon, count: "leaks" },
       { href: "/audit/orders", label: "Past orders", icon: OrdersIcon },
       { href: "/audit/fix", label: "Fixes", icon: FixIcon },

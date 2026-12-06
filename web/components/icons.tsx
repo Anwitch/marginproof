@@ -178,3 +178,19 @@ export function Mark({ size = 26 }: { size?: number }) {
     </svg>
   );
 }
+
+/** Agent run: a play mark inside a circle, with a short trail: the last check, step by step. */
+export const RunIcon: IconComponent = (p) => (
+  <Icon {...p}>
+    <circle cx="10" cy="10" r="7.25" />
+    <path d="M8.5 7.25v5.5l4.5-2.75Z" />
+  </Icon>
+);
+
+/** Inbox: a tray with a dip in its front edge. */
+export const InboxIcon: IconComponent = (p) => (
+  <Icon {...p}>
+    <path d="M3 11.25 5.25 4.5h9.5L17 11.25V15a1.75 1.75 0 0 1-1.75 1.75h-10.5A1.75 1.75 0 0 1 3 15Z" />
+    <path d="M3 11.25h4l1 2h4l1-2h4" />
+  </Icon>
+);

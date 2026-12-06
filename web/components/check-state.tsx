@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import { baseModel, type Model } from "@/lib/engine/data";
 import { applyFixes, type Fix } from "@/lib/engine/fixes";
 import { searchLeaks, type SearchResult } from "@/lib/engine/search";
-import { agreement, claimOf, confirmLeaks, type Claim, type Confirmed } from "@/lib/engine/verify";
+import { agreement, claimOf, confirmLeaks, type Claim, type Confirmed, type Replay } from "@/lib/engine/verify";
 import { checkHistory, demoHistory, type HistoryResult, type PastOrder } from "@/lib/engine/history";
 
 export type CheckStatus = "idle" | "running" | "error" | Claim["kind"];
@@ -12,6 +12,10 @@ export type CheckStatus = "idle" | "running" | "error" | Claim["kind"];
 export type CheckRun = SearchResult & {
   confirmed: Confirmed;
   claim: Claim; // decided once, from the leaks, their replays and the edge-case agreement
+  /** Measured time of each step, for the Agent run screen. */
+  stages: { search_ms: number; replay_ms: number; agree_ms: number; history_ms: number };
+  /** Up to 5 edge-case carts where the model and the checkout disagree: what the repair step would work on. */
+  mismatches: Replay[];
   agreement: { total: number; agree: number; ms: number };
   history: HistoryResult; // the past orders, priced on the same rules
   at: Date;
@@ -41,10 +45,24 @@ const MIN_VISIBLE_MS = 1_100;
 
 function check(model: Model, orders: PastOrder[]): CheckRun {
   const r = searchLeaks(model);
-  const a = agreement(model);
+  const t0 = performance.now();
   const confirmed = confirmLeaks(model, r.leaks);
+  const replay_ms = performance.now() - t0;
+  const a = agreement(model);
   const agreed = { total: a.total, agree: a.agree, ms: a.ms };
-  return { ...r, confirmed, agreement: agreed, claim: claimOf({ leaks: r.leaks, confirmed, agreement: agreed }), history: checkHistory(model, orders, r.leaks), at: new Date() };
+  const t1 = performance.now();
+  const history = checkHistory(model, orders, r.leaks);
+  const history_ms = performance.now() - t1;
+  return {
+    ...r,
+    confirmed,
+    agreement: agreed,
+    claim: claimOf({ leaks: r.leaks, confirmed, agreement: agreed }),
+    stages: { search_ms: r.ms, replay_ms, agree_ms: a.ms, history_ms },
+    mismatches: a.mismatches.slice(0, 5),
+    history,
+    at: new Date(),
+  };
 }
 
 export function CheckProvider({ children }: { children: React.ReactNode }) {
