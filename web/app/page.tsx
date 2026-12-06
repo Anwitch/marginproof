@@ -83,9 +83,9 @@ function HowCard() {
       <span className="text-[15px] font-semibold tracking-[-0.02em]">How this was checked</span>
       <ul className="mt-3 flex-1 space-y-2 text-[13.5px] text-body">
         <li>{run ? formatCount(run.evaluated) : "—"} possible carts priced across 4 channels</li>
-        <li>{run ? `${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)}` : "—"} edge-case carts agree with a separate checkout</li>
+        <li>{run ? `${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)}` : "—"} edge-case carts agree with the sandbox checkout</li>
         <li>{run ? formatCount(run.history.orders) : "—"} past orders priced on the same rules</li>
-        <li>The AI reads and explains. The engine does the maths.</li>
+        <li>The engine does the maths. In this prototype a keyword reader stands in for the AI.</li>
       </ul>
       <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-blue">
         How it works

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
-import { axis, WrapTick, chartColor, ChartContainer, ChartLegend, ChartTooltipContent, grid, motion, pctTick, type ChartConfig } from "@/components/chart";
+import { axis, WrapTick, chartColor, ChartContainer, ChartLegend, ChartTooltipContent, grid, motion, pctTick, useNarrow, type ChartConfig } from "@/components/chart";
 import { ArrowRight, LoaderCircle, ShieldCheck } from "lucide-react";
 import { Badge, Button, Card, cx, DemoPill, PageHeader, Pill, td, th } from "@/components/ui";
 import { AiIcon } from "@/components/icons";
@@ -38,6 +38,7 @@ const impactConfig = {
 export default function ChangesPage() {
   const [selected, setSelected] = useState(changes[0].id);
   const { model, source } = useCheck();
+  const narrow = useNarrow();
   const [checked, setChecked] = useState<string>(changes[0].id);
   const [done, setDone] = useState<{ model: Model; orders: PastOrder[]; result: ChangeResult } | null>(null);
   const result = done?.model === model && done.orders === source.orders && done.result.def.id === checked ? done.result : null;
@@ -149,7 +150,7 @@ export default function ChangesPage() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_3fr]">
         <div role="radiogroup" aria-label="Change" className="flex animate-rise flex-col gap-2.5">
           {changes.map((c) => {
             const on = c.id === selected;
@@ -169,7 +170,7 @@ export default function ChangesPage() {
                   <span className="font-mono text-[11.5px] text-muted">{c.date}</span>
                 </div>
                 <p className="mt-1.5 text-[16px] font-semibold tracking-[-0.02em]">{c.name}</p>
-                <p className="mt-2 font-mono text-[11.5px] text-muted">
+                <p className="mt-2 font-mono text-[11.5px] break-words text-muted">
                   {c.from} → {c.to}
                 </p>
               </button>
@@ -188,7 +189,7 @@ export default function ChangesPage() {
                 ))}
               </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-panel border border-hairline bg-hairline">
+              <div className="mt-5 grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-hairline bg-hairline sm:grid-cols-3">
                 <div className="bg-white px-4 py-3.5">
                   <p className="text-[12px] text-muted">{result.month.cost_rp < 0 ? "Saved per month" : "Cost per month"}</p>
                   <p className={cx("mt-1 text-[22px] leading-none figure", result.month.cost_rp > 0 ? "text-loss" : result.month.cost_rp < 0 ? "text-safe" : "text-ink")}>{formatRp(Math.abs(result.month.cost_rp))}</p>
@@ -212,15 +213,15 @@ export default function ChangesPage() {
                   <ChartLegend config={impactConfig} />
                 </div>
                 <ChartContainer config={impactConfig} className="h-[220px]">
-                  <BarChart data={result!.impact} margin={{ left: 0, right: 60, top: 8 }} barGap={4}>
+                  <BarChart data={result!.impact} margin={{ left: 0, right: narrow ? 4 : 60, top: 8 }} barGap={4}>
                     <CartesianGrid {...grid} />
-                    <XAxis dataKey="product" {...axis} interval={0} height={46} tick={<WrapTick />} />
+                    <XAxis dataKey="product" {...axis} interval={0} height={narrow ? 60 : 46} tick={<WrapTick perWord={narrow} />} />
                     <YAxis {...axis} width={44} domain={[yTicks[0], yTicks[yTicks.length - 1]]} ticks={yTicks} tickFormatter={pctTick} />
                     <ReferenceLine y={0} stroke="var(--color-hairline-strong)" />
-                    <ReferenceLine y={10} stroke={chartColor.primary} strokeDasharray="4 4" label={{ value: "10% rule", position: "right", fontSize: 11, fill: chartColor.primary }} />
+                    <ReferenceLine y={10} stroke={chartColor.primary} strokeDasharray="4 4" label={{ value: "10% rule", position: narrow ? "insideTopRight" : "right", fontSize: 11, fill: chartColor.primary }} />
                     <ChartTooltip cursor={{ fill: "var(--color-wash)" }} content={<ChartTooltipContent format={(v) => formatPct(v)} />} />
-                    <Bar dataKey="before" fill="var(--color-before)" radius={5} barSize={22} {...motion} />
-                    <Bar dataKey="after" radius={5} barSize={22} {...motion}>
+                    <Bar dataKey="before" fill="var(--color-before)" radius={5} barSize={narrow ? 14 : 22} {...motion} />
+                    <Bar dataKey="after" radius={5} barSize={narrow ? 14 : 22} {...motion}>
                       {result!.impact.map((d) => (
                         <Cell key={d.product} fill={d.after < 10 ? chartColor.loss : chartColor.primary} />
                       ))}

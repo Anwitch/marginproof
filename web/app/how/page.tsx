@@ -209,7 +209,7 @@ export default function HowPage() {
             </div>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
             <Card title="Which leaks each method found">
               <ul>
                 {res.exhaustive.leaks.map((l) => (

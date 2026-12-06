@@ -120,7 +120,7 @@ function OrdersView() {
         </p>
       )}
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-[2fr_3fr]">
+      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[2fr_3fr]">
         <ChartCard title="Short of your rule, by channel" description="Rupiah your orders fell short of the margin rule" takeaway={h.short_rp ? `${chart.slice().sort((a, b) => b.short - a.short)[0].name} carries the most` : "Every order kept your rule"} sub="Bars show rupiah short. Labels count the orders." takeawayTone={h.short_rp ? "loss" : "safe"} delay={40}>
           <ChartContainer config={channelConfig} className="h-[200px]">
             <BarChart layout="vertical" data={chart} margin={{ left: 0, right: 84 }}>

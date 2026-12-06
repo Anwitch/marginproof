@@ -7,7 +7,7 @@ import { useCheck, useHydrated } from "@/components/check-state";
 import { Badge, Button, ButtonLink, CodeBlock, Drawer, PageHeader, Pill, Segmented, Stat, StatRow } from "@/components/ui";
 import { Waterfall } from "@/components/waterfall";
 import { AiByline, Explanation } from "@/components/explanation";
-import { axis, rpTick, chartColor, ChartCard, ChartContainer, ChartLegend, ChartTooltipContent, grid, motion, type ChartConfig } from "@/components/chart";
+import { axis, rpTick, chartColor, ChartCard, ChartContainer, ChartLegend, ChartTooltipContent, grid, motion, useNarrow, type ChartConfig } from "@/components/chart";
 import { channelName, targetPct } from "@/lib/engine/data";
 import { leakCopy, orderPayload, orderPills, waterfallSentence } from "@/lib/engine/explain-leak";
 import { shortfall, type Finding, type Leak } from "@/lib/engine/search";
@@ -55,6 +55,7 @@ type Which = "worst" | "minimal";
 export default function LeaksPage() {
   const { status, run, model } = useCheck();
   const hydrated = useHydrated();
+  const narrow = useNarrow();
   const [lang, setLang] = useState<"en" | "id">("en");
   const [hovered, setHovered] = useState<string | null>(null);
   const [open, setOpen] = useState<Leak | null>(null);
@@ -162,10 +163,10 @@ export default function LeaksPage() {
           delay={60}
         >
           <ChartContainer config={moneyConfig} className="h-[250px]">
-            <BarChart layout="vertical" data={ranked.map((l) => ({ name: leakCopy(l).title, short: money(l).short_rp, l }))} margin={{ top: 8, left: 0, right: 96 }}>
+            <BarChart layout="vertical" data={ranked.map((l) => ({ name: leakCopy(l).title, short: money(l).short_rp, l }))} margin={{ top: 8, left: 0, right: narrow ? 80 : 96 }}>
               <CartesianGrid {...grid} horizontal={false} vertical />
               <XAxis type="number" {...axis} tickFormatter={rpTick} />
-              <YAxis type="category" dataKey="name" {...axis} width={230} interval={0} />
+              <YAxis type="category" dataKey="name" {...axis} width={narrow ? 120 : 230} interval={0} />
               <ChartTooltip cursor={{ fill: "var(--color-wash)" }} content={<ChartTooltipContent format={formatRp} />} />
               <Bar
                 dataKey="short"

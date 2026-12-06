@@ -179,7 +179,7 @@ export default function EvidencePage() {
         </div>
       </Card>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
         <Card title="Fixes applied">
           {applied.length === 0 ? (
             <p className="px-5 pb-5 text-[14px] text-muted">No fixes applied. Choose them in Fixes and check again.</p>
