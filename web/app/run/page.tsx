@@ -28,10 +28,11 @@ function linesFor(run: CheckRun, model: Model, reader: Reader): Line[] {
   const { search_ms, replay_ms, agree_ms, history_ms } = run.stages;
   const agreeAll = run.agreement.agree === run.agreement.total;
   const who = reader?.provider === "gemini" ? `${reader.model}` : "the keyword reader (Gemini off)";
+  const readBy: Who = reader?.provider === "gemini" ? "ai" : "code";
   let t = 0;
   const at = (ms: number) => ((t += ms), t - ms);
   return [
-    { at: at(0), step: "Read", who: "ai", tone: review ? "warn" : "plain", text: `${modelled} of ${rules.length} rules modelled, read by ${who}. ${review} wait for your review, ${outside} not modelled.` },
+    { at: at(0), step: "Read", who: readBy, tone: review ? "warn" : "plain", text: `${modelled} of ${rules.length} rules modelled, read by ${who}. ${review} wait for your review, ${outside} not modelled.` },
     { at: at(0), step: "Checks", who: "code", tone: "plain", text: "Each rule quotes the words it came from; values checked for schema, units and range." },
     {
       at: at(0),
@@ -59,10 +60,10 @@ function linesFor(run: CheckRun, model: Model, reader: Reader): Line[] {
       text:
         agreeAll && !run.claim.disputed
           ? "Nothing to repair: the model and the sandbox checkout agree on every cart."
-          : `${formatCount(run.agreement.total - run.agreement.agree)} carts disagree. Their rules go back to the reader with both traces; no claim until they agree.`,
+          : `${formatCount(run.agreement.total - run.agreement.agree)} carts disagree. No claim until they agree. Automatic repair is not built in this prototype yet; the carts are listed for review.`,
     },
     { at: at(history_ms), step: "History", who: "code", tone: run.history.under.length ? "bad" : "good", text: `Priced ${formatCount(run.history.orders)} past orders: ${formatCount(run.history.under.length)} under the rule, ${formatRp(run.history.short_rp)} short.` },
-    { at: at(0), step: "Explain", who: "ai", tone: "plain", text: `${leaks} explanation${leaks === 1 ? "" : "s"} from templates; every number is filled from the engine.` },
+    { at: at(0), step: "Explain", who: "code", tone: "plain", text: `${leaks} explanation${leaks === 1 ? "" : "s"} from templates; every number is filled from the engine.` },
   ];
 }
 
@@ -96,12 +97,12 @@ export default function RunPage() {
   const agreeAll = run ? run.agreement.agree === run.agreement.total : false;
   const stations = run
     ? [
-        { name: "Read", icon: BookOpenText, who: "ai" as Who, value: `${rules.filter((r) => r.status === "modelled").length} rules` },
+        { name: "Read", icon: BookOpenText, who: (reader?.provider === "gemini" ? "ai" : "code") as Who, value: `${rules.filter((r) => r.status === "modelled").length} rules` },
         { name: "Build", icon: Cpu, who: "code" as Who, value: "4 models" },
         { name: "Search", icon: Search, who: "code" as Who, value: `${formatCount(run.evaluated)} carts` },
         { name: "Sandbox", icon: ShoppingCart, who: "code" as Who, value: `${formatCount(run.agreement.total + run.leaks.length * 2)} replays` },
         { name: "Repair", icon: Wrench, who: "ai" as Who, value: agreeAll && !run.claim.disputed ? "nothing to fix" : `${formatCount(run.agreement.total - run.agreement.agree)} to fix`, warn: !(agreeAll && !run.claim.disputed) },
-        { name: "Explain", icon: MessageSquareText, who: "ai" as Who, value: `${run.leaks.length} leaks` },
+        { name: "Explain", icon: MessageSquareText, who: "code" as Who, value: `${run.leaks.length} leaks` },
       ]
     : [];
 
