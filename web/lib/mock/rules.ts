@@ -28,9 +28,10 @@ Pasal 5. Pengiriman gratis untuk seluruh zona Jawa, ongkir Rp4.000 per kg ditang
 const library = `shopee_admin@2026-01-01 — Star seller, Food & Beverage: 8% of the price after seller-paid vouchers.
 shopee_processing@2026-01-01 — Rp1.250 per completed order.
 shopee_gox@2026-05-02 — 5.5% of (price − seller-paid vouchers), capped at Rp40.000 (was 4.5%, capped at Rp10.000).
-tiktok_commission@2026-01-01 — 6% of the price after seller-paid vouchers.
-tiktok_logistics@2026-05-18 — Rp20 per volumetric gram above 1 kg, capped at Rp650.000 per item (was Rp40.000).
-shopify_payments@2026-01-01 — 2.9% of the order total.
+tiktok_commission@2026-09-16 — dynamic commission: 6% of each item's price, capped at Rp60.000 per item (Rp650.000 from 18 May, Rp40.000 before).
+tiktok_processing@2025-08-11 — Rp1.250 per order.
+tiktok_logistics@2026-05-01 — Rp20 per volumetric gram above 1 kg, capped at Rp40.000 per item.
+gateway_xendit_card@current — 2.9% of the order total + Rp2.000 per payment (Shopify Payments is not offered in Indonesia).
 shopify_stacking@current — two discounts combine only if each allows the other; otherwise the customer gets the larger one.
 shopee_stacking@current — shop voucher + Shopee voucher + free-shipping voucher; whoever pays sets the fee base.`;
 
@@ -79,9 +80,10 @@ export const rules: Rule[] = [
   { id: "SHP-ADMIN", name: "Shopee admin fee", channel: "shopee", status: "modelled", formal: "fee = ⌊8%·(price − seller vouchers)⌋", source: src("library", "Star seller, Food & Beverage: 8% of the price after seller-paid vouchers") },
   { id: "SHP-PROC", name: "Shopee processing fee", channel: "shopee", status: "modelled", formal: "fee = 1.250 per order", source: src("library", "Rp1.250 per completed order") },
   { id: "SHP-GOX", name: "Free-shipping programme fee", channel: "shopee", status: "modelled", formal: "fee = min(⌊5.5%·(price − seller vouchers)⌋, 40.000)", source: src("library", "5.5% of (price − seller-paid vouchers), capped at Rp40.000") },
-  { id: "TT-COMM", name: "TikTok commission", channel: "tiktok", status: "modelled", formal: "fee = ⌊6%·(price − seller vouchers)⌋", source: src("library", "6% of the price after seller-paid vouchers") },
-  { id: "TT-LOGI", name: "TikTok logistics fee", channel: "tiktok", status: "modelled", formal: "fee = Σ qty · min(20·max(0, vol_g − 1.000), 650.000)", source: src("library", "Rp20 per volumetric gram above 1 kg, capped at Rp650.000 per item") },
-  { id: "SPY-PAY", name: "Payment processing", channel: "own_store", status: "modelled", formal: "fee = ⌊2.9%·order_total⌋", source: src("library", "2.9% of the order total") },
+  { id: "TT-COMM", name: "TikTok dynamic commission", channel: "tiktok", status: "modelled", formal: "fee = Σ qty · min(⌊6%·item_price⌋, 60.000)", source: src("library", "6% of each item's price, capped at Rp60.000 per item") },
+  { id: "TT-PROC", name: "TikTok processing fee", channel: "tiktok", status: "modelled", formal: "fee = 1.250 per order", source: src("library", "Rp1.250 per order") },
+  { id: "TT-LOGI", name: "TikTok logistics fee", channel: "tiktok", status: "modelled", formal: "fee = Σ qty · min(20·max(0, vol_g − 1.000), 40.000)", source: src("library", "Rp20 per volumetric gram above 1 kg, capped at Rp40.000 per item") },
+  { id: "SPY-PAY", name: "Payment gateway (Xendit, card)", channel: "own_store", status: "modelled", formal: "fee = ⌊2.9%·order_total⌋ + 2.000", source: src("library", "2.9% of the order total + Rp2.000 per payment") },
   { id: "SPY-STACK", name: "Discount combinations", channel: "own_store", status: "modelled", formal: "combine(a, b) ⇔ a.allows(b.kind) ∧ b.allows(a.kind); else the larger discount", source: src("library", "two discounts combine only if each allows the other; otherwise the customer gets the larger one") },
   { id: "SHP-STACK", name: "Shopee voucher stacking", channel: "shopee", status: "modelled", formal: "1 shop voucher per order; seller-paid vouchers lower the fee base", source: src("library", "shop voucher + Shopee voucher + free-shipping voucher; whoever pays sets the fee base") },
 ];

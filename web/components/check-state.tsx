@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { baseModel, type Model } from "@/lib/engine/data";
 import { applyFixes, type Fix } from "@/lib/engine/fixes";
 import { searchLeaks, type SearchResult } from "@/lib/engine/search";
@@ -43,13 +43,11 @@ function check(model: Model, orders: PastOrder[]): CheckRun {
   return { ...r, confirmed: confirmLeaks(model, r.leaks), agreement: { total: a.total, agree: a.agree, ms: a.ms }, history: checkHistory(model, orders, r.leaks), at: new Date() };
 }
 
-let firstRun: CheckRun | null = null;
-const initial = () => (firstRun ??= check(baseModel, demoSource.orders));
-
 export function CheckProvider({ children }: { children: React.ReactNode }) {
   const [applied, setApplied] = useState<Fix[]>([]);
-  const [run, setRun] = useState<CheckRun | null>(initial);
-  const [running, setRunning] = useState(false);
+  const [run, setRun] = useState<CheckRun | null>(null);
+  // The first check runs after the page paints, never during render: the search blocks the thread for a moment.
+  const [running, setRunning] = useState(true);
   const [source, setSourceState] = useState<OrderSource>(demoSource);
   const model = useMemo(() => applyFixes(baseModel, applied), [applied]);
 
@@ -73,6 +71,12 @@ export function CheckProvider({ children }: { children: React.ReactNode }) {
     setRun(next);
     setRunning(false);
   }, [source]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void go([]), 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
 
   const runCheck = useCallback(() => go(applied), [go, applied]);
   const applyAndCheck = useCallback((fixes: Fix[]) => go(fixes), [go]);

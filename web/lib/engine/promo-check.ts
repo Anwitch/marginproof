@@ -191,8 +191,10 @@ export function envelopePart<K extends EnvelopePart>(model: Model, u: UserPromo,
   // the product types in the losing carts, fewest first
   const first = checkUserPromo(model, u, known);
   if (first.failing === 0) return [] as Cls[] as Envelope[K];
-  const leaking = first.byClass.filter((c) => c.failing).map((c) => c.cls);
-  for (let k = 1; k <= Math.min(leaking.length, 3); k++) if (ok({ ...u, exclude: [...u.exclude, ...leaking.slice(0, k)] })) return leaking.slice(0, k) as Envelope[K];
+  // shortcut: only the 5 worst losing types are tried (each try is a full search); widen if a real catalogue needs it.
+  const leaking = first.byClass.filter((c) => c.failing).map((c) => c.cls).slice(0, 5);
+  const combos = (k: number, from = 0): Cls[][] => (k === 0 ? [[]] : leaking.slice(from).flatMap((c, i) => combos(k - 1, from + i + 1).map((rest) => [c, ...rest])));
+  for (let k = 1; k <= Math.min(leaking.length, 3); k++) for (const set of combos(k)) if (ok({ ...u, exclude: [...u.exclude, ...set] })) return set as Envelope[K];
   return null as Envelope[K];
 }
 
@@ -209,6 +211,7 @@ export type Exposure = {
   failing: number; // of those, orders the voucher would push under the rule
   perUse_rp: number; // average rupiah short of the rule per use of the voucher
   quota: number;
+  quotaAssumed: boolean; // no quota was set, so 1.000 uses are assumed
   expected_rp: number; // quota × perUse
   worst_rp: number; // quota × the costliest order's shortfall: the bound if every use were the worst order
 };
@@ -241,5 +244,5 @@ export function promoExposure(model: Model, u: UserPromo, check: PromoCheck, his
   }
   const quota = u.quota ?? 1_000;
   const perUse = eligible ? short / eligible : 0;
-  return { orders, eligible, failing, perUse_rp: Math.round(perUse), quota, expected_rp: Math.round(perUse * quota), worst_rp: check.worst ? quota * shortfall(check.worst) : 0 };
+  return { orders, eligible, failing, perUse_rp: Math.round(perUse), quota, quotaAssumed: u.quota == null, expected_rp: Math.round(perUse * quota), worst_rp: check.worst ? quota * shortfall(check.worst) : 0 };
 }

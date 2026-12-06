@@ -36,10 +36,10 @@ const known: Record<string, (l: Leak) => Copy> = {
     };
   },
   "tiktok:TT10": () => ({
-    title: "TT10 on the hand grinder",
+    title: "TT10 on the espresso machine",
     why: {
-      en: "TikTok Shop's logistics fee cap rose on 18 May, so the grinder (7 kg volumetric) pays the full fee, and TT10 comes on top.",
-      id: "Batas biaya logistik TikTok Shop naik pada 18 Mei, jadi grinder (7 kg volumetrik) kena biaya penuh, lalu TT10 ikut memotong.",
+      en: "From 18 May TikTok Shop capped its dynamic commission at Rp650.000 per item instead of Rp40.000, so the full 6% is charged on the Rp8.000.000 machine, and TT10 comes on top. The 16 Sep cut to Rp60.000 closes it.",
+      id: "Sejak 18 Mei batas komisi dinamis TikTok Shop naik dari Rp40.000 menjadi Rp650.000 per produk, jadi komisi 6% kena penuh pada mesin Rp8.000.000, lalu TT10 ikut memotong. Penurunan batas ke Rp60.000 pada 16 Sep menutupnya.",
     },
   }),
   "b2b:REBATE6+REP5": () => ({

@@ -1,5 +1,5 @@
 /**
- * Sandbox checkout and settlement: an independent implementation that replays an order the way a shop's checkout and the
+ * Sandbox checkout and settlement: a second implementation that replays an order the way a shop's checkout and the
  * marketplace's settlement statement would, step by step from the rule text. It reads the shared data (lib/engine/data.ts)
  * but none of the engine's code, so a mistake in the engine shows up as a disagreement here (ADR 0002).
  */
@@ -109,7 +109,7 @@ export function settle(model: Model, order: Order): Settlement {
   let fees = 0;
   let shipping = 0;
   if (order.channel === "own_store") {
-    fees = Math.floor((paid * fixedFees.shopify_payment_permille) / 1000);
+    fees = Math.floor((paid * fixedFees.gateway_permille) / 1000) + fixedFees.gateway_fixed_rp;
     const fs = model.freeShipping;
     const zoneRule = fs.zoneThreshold[order.zone];
     const threshold = zoneRule === undefined ? fs.threshold_rp : zoneRule;
@@ -118,7 +118,9 @@ export function settle(model: Model, order: Order): Settlement {
     const gox = feeVersions.shopee_gox[model.fees.shopee_gox];
     fees = Math.floor((paid * fixedFees.shopee_admin_pct) / 100) + Math.min(Math.floor((paid * gox.pct10) / 1000), gox.cap_rp) + fixedFees.shopee_processing_rp;
   } else {
-    fees = Math.floor((paid * fixedFees.tiktok_commission_pct) / 100);
+    const com = feeVersions.tiktok_commission[model.fees.tiktok_commission];
+    for (const l of lines) fees += l.qty * Math.min(Math.floor((l.unitPrice * com.pct) / 100), com.capPerItem_rp);
+    fees += fixedFees.tiktok_processing_rp;
     const logi = feeVersions.tiktok_logistics[model.fees.tiktok_logistics];
     if (logi) for (const l of lines) fees += l.qty * Math.min(Math.max(l.volGrams - logi.freeGrams, 0) * logi.perGram, logi.capPerItem_rp);
   }

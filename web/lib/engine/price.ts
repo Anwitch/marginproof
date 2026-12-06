@@ -123,7 +123,7 @@ export function priceOrder(model: Model, order: Order, enabled?: Set<string>): P
     afterDiscounts = d.subtotal;
 
     if (order.channel === "own_store") {
-      steps.push({ label: "Payment fee 2.9%", kind: "fee", amount_rp: -Math.floor((fixedFees.shopify_payment_permille * afterDiscounts) / 1000) });
+      steps.push({ label: "Payment fee 2.9% + Rp2.000", kind: "fee", amount_rp: -(Math.floor((fixedFees.gateway_permille * afterDiscounts) / 1000) + fixedFees.gateway_fixed_rp) });
       const fs = model.freeShipping;
       const threshold = order.zone in fs.zoneThreshold ? fs.zoneThreshold[order.zone] : fs.threshold_rp;
       if ((!enabled || enabled.has(fs.id)) && threshold !== null && threshold !== undefined && afterDiscounts >= threshold) {
@@ -137,7 +137,10 @@ export function priceOrder(model: Model, order: Order, enabled?: Set<string>): P
       steps.push({ label: `Free-shipping programme ${gox.pct10 / 10}%`, kind: "fee", amount_rp: -Math.min(Math.floor((gox.pct10 * afterDiscounts) / 1000), gox.cap_rp) });
       steps.push({ label: "Processing fee", kind: "fee", amount_rp: -fixedFees.shopee_processing_rp });
     } else {
-      steps.push({ label: `Commission ${fixedFees.tiktok_commission_pct}%`, kind: "fee", amount_rp: -floorPct(fixedFees.tiktok_commission_pct, afterDiscounts) });
+      const com = feeVersions.tiktok_commission[model.fees.tiktok_commission];
+      const commission = lines.reduce((s, l) => s + l.qty * Math.min(floorPct(com.pct, l.amount / l.qty), com.capPerItem_rp), 0);
+      steps.push({ label: `Dynamic commission ${com.pct}%`, kind: "fee", amount_rp: -commission });
+      steps.push({ label: "Processing fee", kind: "fee", amount_rp: -fixedFees.tiktok_processing_rp });
       const logi = feeVersions.tiktok_logistics[model.fees.tiktok_logistics];
       if (logi) {
         const fee = lines.reduce((s, l) => s + l.qty * Math.min(logi.perGram * Math.max(0, l.sku.vol_g - logi.freeGrams), logi.capPerItem_rp), 0);

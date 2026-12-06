@@ -41,7 +41,7 @@ const mix: Record<ChannelId, { orders: number; skus: [string, number][]; lines: 
   },
   tiktok: {
     orders: 380,
-    skus: [["BN-250-GAYO", 18], ["BN-250-TORAJA", 10], ["BN-1KG-HOUSE", 5], ["DRP-05", 12], ["DRP-10", 10], ["SCH-10", 8], ["CB-1L", 4], ["CB-250", 8], ["GR-HAND", 6], ["GR-BRUSH", 4], ["BG-V60", 4], ["MR-TOTE", 5]],
+    skus: [["BN-250-GAYO", 18], ["BN-250-TORAJA", 10], ["BN-1KG-HOUSE", 5], ["DRP-05", 12], ["DRP-10", 10], ["SCH-10", 8], ["CB-1L", 4], ["CB-250", 8], ["GR-HAND", 6], ["GR-BRUSH", 4], ["BG-V60", 4], ["MR-TOTE", 5], ["ES-MACHINE", 1]],
     lines: [1, 1, 1, 2],
     qty: [1, 1, 1, 2, 2, 3],
     codes: [["TT10", 0.4]],
@@ -137,10 +137,35 @@ export function historyToCsv(orders: PastOrder[]): string {
   return [HISTORY_COLUMNS.join(","), ...rows].join("\n");
 }
 
+/** One CSV line into fields: commas inside double quotes stay in the field, and "" is a literal quote. */
+export function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      out.push(field);
+      field = "";
+    } else field += ch;
+  }
+  out.push(field);
+  return out.map((x) => x.trim());
+}
+
+const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+
 /** Parse an order export. Lines that cannot be read are reported, never guessed. */
 export function parseHistoryCsv(model: Model, text: string): { orders: PastOrder[]; errors: string[] } {
   const lines = text.trim().split(/\r?\n/);
-  const head = lines[0]?.split(",").map((h) => h.trim().toLowerCase()) ?? [];
+  const head = lines[0] ? splitCsvLine(lines[0]).map((h) => h.toLowerCase()) : [];
   const col = (name: string) => head.indexOf(name);
   const missing = HISTORY_COLUMNS.filter((c) => col(c) < 0 && c !== "rep_pct" && c !== "tier" && c !== "zone" && c !== "codes");
   if (missing.length) return { orders: [], errors: [`Missing column${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}`] };
@@ -149,7 +174,7 @@ export function parseHistoryCsv(model: Model, text: string): { orders: PastOrder
   const channels: ChannelId[] = ["own_store", "shopee", "tiktok", "b2b"];
   lines.slice(1).forEach((line, i) => {
     if (!line.trim()) return;
-    const f = line.split(",").map((x) => x.trim());
+    const f = splitCsvLine(line);
     const get = (name: string) => (col(name) >= 0 ? (f[col(name)] ?? "") : "");
     const channel = get("channel") as ChannelId;
     const sku = get("sku");
@@ -159,13 +184,16 @@ export function parseHistoryCsv(model: Model, text: string): { orders: PastOrder
     const product = model.catalog.find((c) => c.sku === sku);
     if (!product || product.price[channel] === undefined) return void errors.push(`${where}: ${sku || "no SKU"} is not sold on ${channel}`);
     if (!Number.isInteger(qty) || qty < 1) return void errors.push(`${where}: quantity “${get("qty")}” is not a whole number`);
+    const date = get("date");
+    if (!isDate(date)) return void errors.push(`${where}: date “${date}” is not a YYYY-MM-DD date`);
     const id = get("order_id") || `row-${i + 2}`;
     let o = byId.get(id);
+    if (o && (o.channel !== channel || o.date !== date)) return void errors.push(`${where}: order ${id} already appeared on ${o.channel} on ${o.date}`);
     if (!o) {
       const zone = (get("zone") || "java") as Zone;
       o = {
         id,
-        date: get("date"),
+        date,
         channel,
         items: [],
         codes: get("codes").split("|").map((c) => c.trim().toUpperCase()).filter(Boolean),

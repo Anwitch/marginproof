@@ -27,12 +27,14 @@ export const catalog: Sku[] = [
   { sku: "BN-1KG-HOUSE", name: "House blend 1kg", cls: "beans_1kg", hpp_rp: 150_000, weight_g: 1_000, vol_g: 1_500, price: { own_store: 245_000, shopee: 255_000, tiktok: 255_000, b2b: 175_000 } },
   { sku: "DRP-05", name: "Drip bag 5-pack", cls: "drip", hpp_rp: 22_000, weight_g: 70, vol_g: 150, price: { own_store: 35_000, shopee: 35_000, tiktok: 36_000 } },
   { sku: "DRP-10", name: "Drip bag 10-pack", cls: "drip", hpp_rp: 40_000, weight_g: 140, vol_g: 300, price: { own_store: 65_000, shopee: 66_000, tiktok: 66_000 } },
-  { sku: "SCH-10", name: "Sachet 10-pack", cls: "sachet", hpp_rp: 12_500, weight_g: 100, vol_g: 120, price: { own_store: 18_000, shopee: 18_000, tiktok: 19_000 } },
+  { sku: "SCH-10", name: "Sachet 10-pack", cls: "sachet", hpp_rp: 12_500, weight_g: 100, vol_g: 120, price: { own_store: 20_000, shopee: 18_000, tiktok: 19_000 } },
   { sku: "CB-1L", name: "Cold brew 1L", cls: "coldbrew", hpp_rp: 18_000, weight_g: 1_000, vol_g: 1_200, price: { own_store: 48_000, shopee: 52_000, tiktok: 52_000 } },
-  { sku: "CB-250", name: "Cold brew 250ml", cls: "coldbrew", hpp_rp: 10_000, weight_g: 300, vol_g: 350, price: { own_store: 16_000, shopee: 17_000, tiktok: 17_000 } },
+  { sku: "CB-250", name: "Cold brew 250ml", cls: "coldbrew", hpp_rp: 10_000, weight_g: 300, vol_g: 350, price: { own_store: 20_000, shopee: 17_000, tiktok: 17_000 } },
   { sku: "GR-HAND", name: "Hand grinder", cls: "grinder", hpp_rp: 180_000, weight_g: 900, vol_g: 7_000, price: { own_store: 385_000, shopee: 395_000, tiktok: 385_000 } },
   { sku: "GR-BRUSH", name: "Grinder brush", cls: "accessory", hpp_rp: 7_000, weight_g: 40, vol_g: 100, price: { own_store: 18_000, shopee: 19_000, tiktok: 19_000 } },
   { sku: "BG-V60", name: "V60 dripper", cls: "gear", hpp_rp: 70_000, weight_g: 350, vol_g: 900, price: { own_store: 120_000, shopee: 125_000, tiktok: 125_000 } },
+  // Sold on TikTok Shop only: the one item expensive enough for the per-item commission cap to matter.
+  { sku: "ES-MACHINE", name: "Espresso machine", cls: "gear", hpp_rp: 6_650_000, weight_g: 12_000, vol_g: 30_000, price: { tiktok: 8_000_000 } },
   { sku: "MR-TOTE", name: "Kopi Senja tote", cls: "merch", hpp_rp: 35_000, weight_g: 200, vol_g: 400, price: { own_store: 89_000, shopee: 92_000, tiktok: 92_000 } },
 ];
 
@@ -88,30 +90,39 @@ export const freeShipping: FreeShipping = { id: "FREESHIP150", threshold_rp: 150
 export const courierPerKg: Record<Zone, number> = { java: 7_000, sumatra: 9_000, papua: 45_000 };
 export const zoneLabel: Record<Zone, string> = { java: "Java", sumatra: "Sumatra", papua: "Papua" };
 
-/** Fee schedules, versioned. The current workspace uses the latest version of each. */
+/** Fee schedules, versioned. The current workspace uses the latest version of each (sources: docs/PLATFORM-RULES.md). */
 export const feeVersions = {
   shopee_gox: {
     "2026-01-01": { pct10: 45, cap_rp: 10_000 }, // per-mille ×10: 4.5%
     "2026-05-02": { pct10: 55, cap_rp: 40_000 }, // 5.5%
   },
+  // Seller-paid logistics fee from 1 May 2026; the per-gram formula is a demo value.
   tiktok_logistics: {
     "2026-01-01": null, // no logistics fee yet
     "2026-05-01": { freeGrams: 1_000, perGram: 20, capPerItem_rp: 40_000 },
-    "2026-05-18": { freeGrams: 1_000, perGram: 20, capPerItem_rp: 650_000 },
+  },
+  // Dynamic commission: a category rate (3–8%) of each item's price, capped per item. The 6% rate is a demo value.
+  tiktok_commission: {
+    "2026-01-01": { pct: 6, capPerItem_rp: 40_000 },
+    "2026-05-18": { pct: 6, capPerItem_rp: 650_000 },
+    "2026-09-16": { pct: 6, capPerItem_rp: 60_000 },
   },
 } as const;
 
 export type FeeSelection = {
   shopee_gox: keyof typeof feeVersions.shopee_gox;
   tiktok_logistics: keyof typeof feeVersions.tiktok_logistics;
+  tiktok_commission: keyof typeof feeVersions.tiktok_commission;
 };
-export const currentFees: FeeSelection = { shopee_gox: "2026-05-02", tiktok_logistics: "2026-05-18" };
+export const currentFees: FeeSelection = { shopee_gox: "2026-05-02", tiktok_logistics: "2026-05-01", tiktok_commission: "2026-09-16" };
 
 export const fixedFees = {
   shopee_admin_pct: 8,
   shopee_processing_rp: 1_250,
-  tiktok_commission_pct: 6,
-  shopify_payment_permille: 29, // 2.9%
+  tiktok_processing_rp: 1_250, // per order since 11 Aug 2025
+  // Own store: Shopify Payments is not offered in Indonesia, so a local gateway (Xendit, card) takes 2.9% + Rp2.000.
+  gateway_permille: 29,
+  gateway_fixed_rp: 2_000,
 };
 
 /** Café contract (Kopi Senja × Kafe Teduh). */

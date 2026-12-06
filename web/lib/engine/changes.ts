@@ -22,15 +22,15 @@ export type ChangeDef = {
 
 export const changeDefs: ChangeDef[] = [
   {
-    id: "tiktok-logistics",
-    name: "TikTok Shop logistics fee cap",
+    id: "tiktok-commission-may",
+    name: "TikTok Shop dynamic commission cap",
     kind: "Fee update",
     date: "18 May 2026",
-    from: "tiktok_logistics@2026-05-01",
-    to: "tiktok_logistics@2026-05-18",
+    from: "tiktok_commission@2026-01-01",
+    to: "tiktok_commission@2026-05-18",
     channel: "tiktok",
-    before: (m) => ({ ...m, fees: { ...m.fees, tiktok_logistics: "2026-05-01" } }),
-    after: (m) => ({ ...m, fees: { ...m.fees, tiktok_logistics: "2026-05-18" } }),
+    before: (m) => ({ ...m, fees: { ...m.fees, tiktok_commission: "2026-01-01" } }),
+    after: (m) => ({ ...m, fees: { ...m.fees, tiktok_commission: "2026-05-18" } }),
   },
   {
     id: "shopee-gox",
@@ -57,6 +57,17 @@ export const changeDefs: ChangeDef[] = [
       promos: [...m.promos, { id: "FLASH20-SHP", label: "FLASH20 drip bags", channel: "shopee", kind: "product", pct: 20, appliesTo: ["drip"], trigger: "auto", combines: { product: false, order: true } }],
     }),
   },
+  {
+    id: "tiktok-commission-sep",
+    name: "TikTok Shop dynamic commission cap cut",
+    kind: "Fee update",
+    date: "16 Sep 2026",
+    from: "tiktok_commission@2026-05-18",
+    to: "tiktok_commission@2026-09-16",
+    channel: "tiktok",
+    before: (m) => ({ ...m, fees: { ...m.fees, tiktok_commission: "2026-05-18" } }),
+    after: (m) => ({ ...m, fees: { ...m.fees, tiktok_commission: "2026-09-16" } }),
+  },
 ];
 
 /** The lowest net margin (%) a product reaches on its own, in any quantity, under every allowed combination. */
@@ -76,6 +87,8 @@ export type ChangeResult = {
   def: ChangeDef;
   counts: Partial<Record<ChannelId, number>>;
   newLeaks: Leak[];
+  /** Leaks the old rules had that the new rules close. */
+  closedLeaks: Leak[];
   impact: { product: string; before: number; after: number }[];
   /** The last 30 days of orders on the channel, priced before and after. */
   month: { orders: number; touched: number; cost_rp: number; newlyUnder: number };
@@ -104,9 +117,11 @@ function monthOf(before: Model, after: Model, channel: ChannelId, history: PastO
 export function runChange(model: Model, def: ChangeDef, history: PastOrder[] = []): ChangeResult {
   const before = def.before(model);
   const after = def.after(model);
-  const old = new Set(searchLeaks(before).leaks.map((l) => l.key));
+  const was = searchLeaks(before).leaks;
+  const old = new Set(was.map((l) => l.key));
   const now = searchLeaks(after).leaks;
   const newLeaks = now.filter((l) => !old.has(l.key));
+  const closedLeaks = was.filter((l) => !now.some((n) => n.key === l.key));
   const counts = Object.fromEntries((["own_store", "shopee", "tiktok", "b2b"] as ChannelId[]).map((c) => [c, newLeaks.filter((l) => l.channel === c).length]));
   const impact = model.catalog
     .filter((c) => c.price[def.channel] !== undefined)
@@ -119,7 +134,7 @@ export function runChange(model: Model, def: ChangeDef, history: PastOrder[] = [
     const a = safePrice(after, c.sku, def.channel);
     return b && a && a.safe_rp !== b.safe_rp ? [{ sku: c.sku, product: c.name, current_rp: a.current_rp, before_rp: b.safe_rp, after_rp: a.safe_rp }] : [];
   });
-  return { def, counts, newLeaks, impact, month: monthOf(before, after, def.channel, history), prices: prices.sort((x, y) => y.after_rp - y.before_rp - (x.after_rp - x.before_rp)) };
+  return { def, counts, newLeaks, closedLeaks, impact, month: monthOf(before, after, def.channel, history), prices: prices.sort((x, y) => y.after_rp - y.before_rp - (x.after_rp - x.before_rp)) };
 }
 
 export const describeChange = (def: ChangeDef) => `${def.name} (${channelName[def.channel]})`;
@@ -131,13 +146,15 @@ export const describeChange = (def: ChangeDef) => `${def.name} (${channelName[de
 export function readAnnouncement(text: string) {
   const t = text.toLowerCase();
   const changeId: string | null = t.includes("tiktok")
-    ? "tiktok-logistics"
+    ? /september|sep\b|rp60\.000/.test(t)
+      ? "tiktok-commission-sep"
+      : "tiktok-commission-may"
     : t.includes("flash")
       ? "flash20-shopee"
       : t.includes("shopee") && /gratis ongkir|free.?shipping|gox|xtra/.test(t)
         ? "shopee-gox"
         : null; // a change MarginProof doesn't track: say so instead of guessing
-  const spans = [/tiktok shop|shopee|tokopedia/i, /\d{1,2}\s+(mei|may|januari|juni|juli|desember|des)\s+\d{4}/i, /dari\s+rp[\d.]+/i, /menjadi\s+rp[\d.]+/i, /biaya\s+\w+/i]
+  const spans = [/tiktok shop|shopee|tokopedia/i, /\d{1,2}\s+(mei|may|januari|juni|juli|september|sep|desember|des)\s+\d{4}/i, /dari\s+rp[\d.]+/i, /menjadi\s+rp[\d.]+/i, /biaya\s+\w+/i]
     .map((re) => re.exec(text))
     .filter((m): m is RegExpExecArray => !!m)
     .map((m) => [m.index, m.index + m[0].length] as [number, number]);
@@ -145,4 +162,4 @@ export function readAnnouncement(text: string) {
 }
 
 export const announcementSample =
-  "Info Seller TikTok Shop: mulai 18 Mei 2026 batas maksimal biaya logistik naik dari Rp40.000 menjadi Rp650.000 per produk untuk semua kategori.";
+  "Info Seller TikTok Shop: mulai 18 Mei 2026 batas maksimal biaya komisi dinamis naik dari Rp40.000 menjadi Rp650.000 per produk untuk semua kategori.";
