@@ -86,7 +86,7 @@ function Rail({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: () =>
   const c = {
     idle: { line: "Not checked yet", sub: "Run a margin check to start.", tone: "inactive" as const },
     running: { line: "Checking every cart…", sub: "4 channels", tone: "info" as const },
-    leaks: { line: "Leaks remain", sub: `${leaks} confirmed by checkout`, tone: "loss" as const },
+    leaks: { line: "Leaks remain", sub: `${leaks} reproduced on the sandbox checkout`, tone: "loss" as const },
     clean: { line: "No leak within the modelled rules", sub: run ? `${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree` : "", tone: "safe" as const },
   }[status];
   const short = run?.history.short_rp ?? 0;

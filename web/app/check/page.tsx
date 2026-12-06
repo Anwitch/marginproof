@@ -244,7 +244,7 @@ export default function CheckPage() {
                     style={{ "--fill-duration": `${phase === "reading" ? READ_MS : CHECK_MS}ms` } as React.CSSProperties}
                   />
                 </div>
-                <p className="mt-3 text-[12.5px] text-muted">The AI reads the words. The engine does the maths.</p>
+                <p className="mt-3 text-[12.5px] text-muted">Prototype: a keyword reader stands in for the AI. The engine does the maths.</p>
               </div>
             ) : (
               <div className="px-5 py-5">
@@ -273,14 +273,14 @@ export default function CheckPage() {
                 {exposure && (
                   <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-hairline bg-hairline">
                     <div className="bg-white px-4 py-3">
-                      <p className="text-[12px] text-muted">Likely cost across {formatCount(exposure.quota)} uses</p>
+                      <p className="text-[12px] text-muted">Likely cost across {formatCount(exposure.quota)} uses{exposure.quotaAssumed && " (assumed, no quota set)"}</p>
                       <p className={cx("mt-1 text-[20px] leading-none figure", exposure.expected_rp ? "text-loss" : "text-ink")}>{formatRp(exposure.expected_rp)}</p>
                       <p className="mt-1.5 text-[12px] text-muted">
                         {formatCount(exposure.failing)} of {formatCount(exposure.eligible)} eligible {channelLabel[promo.channel]} orders from the last 30 days fall short
                       </p>
                     </div>
                     <div className="bg-white px-4 py-3">
-                      <p className="text-[12px] text-muted">Worst case across {formatCount(exposure.quota)} uses</p>
+                      <p className="text-[12px] text-muted">Worst case across {formatCount(exposure.quota)} uses{exposure.quotaAssumed && " (assumed)"}</p>
                       <p className={cx("mt-1 text-[20px] leading-none figure", exposure.worst_rp ? "text-loss" : "text-ink")}>{formatRp(exposure.worst_rp)}</p>
                       <p className="mt-1.5 text-[12px] text-muted">If every use were the costliest order</p>
                     </div>

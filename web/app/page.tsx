@@ -18,6 +18,8 @@ import { safePriceTable } from "@/lib/engine/prices";
 import { salesChannels, seller } from "@/lib/mock/workspace";
 import { formatCount, formatRp } from "@/lib/format";
 
+const latestFeeChange = changeDefs.find((c) => c.id === "tiktok-commission-sep")!;
+
 const moneyConfig = {
   short: { label: "Short of your rule", color: chartColor.loss },
 } satisfies ChartConfig;
@@ -167,7 +169,7 @@ export default function HomePage() {
         setFee({
           model,
           orders: source.orders,
-          r: runChange(model, changeDefs[0], source.orders),
+          r: runChange(model, latestFeeChange, source.orders),
         }),
       120,
     );
@@ -247,7 +249,7 @@ export default function HomePage() {
         <StatRow>
           <Stat label="Short of your rule · 30 days" value={formatRp(h.short_rp)} tone={h.short_rp ? "loss" : undefined} sub={`${formatCount(h.under.length)} of ${formatCount(h.orders)} orders`} />
           <Stat label="Lost outright · 30 days" value={formatRp(h.lost_rp)} tone={h.lost_rp ? "loss" : undefined} sub="Orders sold below cost" />
-          <Stat label="Leaks" value={String(leaks)} tone={leaks ? "loss" : "safe"} sub={leaks ? "Confirmed by checkout" : "Within the modelled rules"} />
+          <Stat label="Leaks" value={String(leaks)} tone={leaks ? "loss" : "safe"} sub={leaks ? "Reproduced on the sandbox checkout" : "Within the modelled rules"} />
           <Stat label="Prices below safe" value={String(below.length)} tone={below.length ? "loss" : undefined} sub="On Shopee" />
         </StatRow>
       )}
@@ -295,12 +297,12 @@ export default function HomePage() {
         )}
         <AttentionCard
           href="/changes"
-          value={feeNow ? formatRp(feeNow.month.cost_rp) : "18 May"}
-          tone={feeNow?.month.cost_rp ? "loss" : "ink"}
-          title="TikTok Shop raised its logistics fee cap"
+          value={feeNow ? formatRp(Math.abs(feeNow.month.cost_rp)) : latestFeeChange.date}
+          tone={feeNow && feeNow.month.cost_rp > 0 ? "loss" : "ink"}
+          title="TikTok Shop cut its commission cap to Rp60.000"
           sub={
             feeNow
-              ? `Extra fees a month on your TikTok Shop orders since 18 May. ${feeNow.newLeaks.length ? "Under the new cap, the hand grinder with TT10 breaks your rule." : "It creates no leak with your current fixes."}`
+              ? `${feeNow.month.cost_rp > 0 ? "Extra fees" : "Fees saved"} a month on your TikTok Shop orders since ${latestFeeChange.date}. ${feeNow.closedLeaks.length ? `It closes ${feeNow.closedLeaks.map((l) => leakCopy(l).title).join(", ")}, the leak the 18 May cap opened.` : feeNow.newLeaks.length ? "It creates a new leak." : "It creates no leak with your current fixes."}`
               : "Pricing your TikTok Shop orders under the new cap…"
           }
           cta="See what changed"

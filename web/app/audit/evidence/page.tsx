@@ -19,7 +19,7 @@ const bounds = [
   `Every cart of 1–${MAX_UNITS} units on the own store, Shopee and TikTok Shop`,
   `B2B orders of 1–${B2B_MAX_UNITS} units with every rep discount the contract allows`,
   "Every combination of discount codes, both customer tiers and all three shipping zones",
-  "The Shopee programme fee from 2 May 2026 and the TikTok Shop logistics fee from 18 May 2026",
+  "The Shopee programme fee from 2 May 2026, the TikTok Shop logistics fee from 1 May 2026 and its dynamic commission capped at Rp60.000 per item from 16 Sep 2026",
 ];
 
 export default function EvidencePage() {
@@ -230,7 +230,7 @@ export default function EvidencePage() {
               <span className="text-muted"> · {r.reason}</span>
             </li>
           ))}
-          <li className="text-muted">Fee values are demo values. Carts beyond the bounds above are not part of the claim.</li>
+          <li className="text-muted">Fee values are demo values. The sandbox checkout is a second implementation of the same rules, not a live store. Carts beyond the bounds above are not part of the claim.</li>
         </ul>
       </Card>
     </>

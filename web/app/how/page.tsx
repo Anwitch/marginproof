@@ -86,7 +86,7 @@ export default function HowPage() {
         { title: "Read your rules", value: `${modelled} of ${rules.length}`, sub: "rules modelled from your shops, your brief, the café contract and the fee schedules", ai: true },
         { title: "Build one model", value: `${catalog.length} products`, sub: `and ${promos.length} promos across 4 channels, with dated fee versions, in whole rupiah`, ai: false },
         { title: "Check every cart", value: formatCount(run.evaluated), sub: hydrated ? `carts priced in ${formatMs(run.ms)}. ${formatCount(run.failing)} miss the margin rule.` : `carts priced. ${formatCount(run.failing)} miss the margin rule.`, ai: false },
-        { title: "Confirm on a separate checkout", value: run.leaks.length ? `${confirmedCount} of ${run.leaks.length}` : "All agree", sub: `leaks reproduced. ${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree within Rp1.`, ai: false },
+        { title: "Replay on a sandbox checkout", value: run.leaks.length ? `${confirmedCount} of ${run.leaks.length}` : "All agree", sub: `leaks reproduced. ${formatCount(run.agreement.agree)} of ${formatCount(run.agreement.total)} edge-case carts agree within Rp1.`, ai: false },
         { title: "Price your past orders", value: formatCount(run.history.orders), sub: `orders from the last 30 days. ${formatCount(run.history.under.length)} are under the rule, ${formatRp(run.history.short_rp)} short.`, ai: false },
         { title: "Explain and fix", value: String(run.leaks.length), sub: "leaks, each with a plain-language reason and the smallest fix that keeps your golden carts", ai: true },
       ]
@@ -96,7 +96,7 @@ export default function HowPage() {
     <>
       <PageHeader
         title="How MarginProof checks your shop."
-        description="The AI reads your rules and writes the explanations. Every rupiah is computed by the engine and confirmed on a separate checkout."
+        description="The AI reads your rules and writes the explanations. Every rupiah is computed by the engine and replayed on a sandbox checkout, a second implementation of the same rules. Not yet checked against a live store."
       />
 
       <section className="mb-8 animate-rise overflow-hidden rounded-card border border-hairline bg-white">

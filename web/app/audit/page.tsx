@@ -63,7 +63,7 @@ export default function LeaksPage() {
   const header = (
     <PageHeader
       title="Where your rules lose money."
-      description="A leak is a combination of rules that pushes orders under your margin rule. Each one is found by checking every possible cart and confirmed on a separate checkout. The costliest leaks over the last 30 days come first."
+      description="A leak is a combination of rules that pushes orders under your margin rule. Each one is found by checking every cart within the stated bounds and reproduced on a sandbox checkout, a second implementation of the same rules. The costliest leaks over the last 30 days come first."
       action={
         status === "leaks" && (
           <ButtonLink href="/audit/fix" icon={WandSparkles}>
@@ -145,7 +145,7 @@ export default function LeaksPage() {
 
       <StatRow>
         <Stat label="Short of your rule · 30 days" value={formatRp(h.short_rp)} tone={h.short_rp > 0 ? "loss" : undefined} sub={`${formatCount(h.under.length)} of ${formatCount(h.orders)} past orders`} />
-        <Stat label="Leaks" value={String(ranked.length)} sub={`${confirmed} of ${ranked.length} confirmed by checkout`} />
+        <Stat label="Leaks" value={String(ranked.length)} sub={`${confirmed} of ${ranked.length} reproduced on the sandbox checkout`} />
         <Stat label="Worst possible order" value={formatRp(worstNet)} tone={worstNet < 0 ? "loss" : undefined} sub="Net, one order" />
         <Stat label="Carts checked" value={formatCount(run.evaluated)} sub={hydrated ? `${formatCount(run.failing)} break a rule · ${formatMs(run.ms)}` : `${formatCount(run.failing)} break a rule`} />
       </StatRow>
@@ -238,7 +238,7 @@ export default function LeaksPage() {
                   {channelName[l.channel]}
                 </Badge>
                 <span className="text-[14.5px] font-semibold tracking-[-0.02em]">{copy.title}</span>
-                <span className="ml-auto">{agreed ? <Badge tone="safe">Confirmed by checkout</Badge> : <Badge tone="review">Checkout disagrees</Badge>}</span>
+                <span className="ml-auto">{agreed ? <Badge tone="safe">Reproduced on sandbox checkout</Badge> : <Badge tone="review">Sandbox checkout disagrees</Badge>}</span>
               </div>
 
               <div className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_240px]">
@@ -370,7 +370,7 @@ function Replayed({ leak, which }: { leak: Leak; which: Which }) {
           <Badge tone="safe">Agree within Rp1</Badge>
         ) : (
           <span className="inline-flex items-center gap-1.5 text-[13px] text-review">
-            <TriangleAlert size={14} /> The model and the checkout disagree, so this leak is not reported as confirmed.
+            <TriangleAlert size={14} /> The engine and the sandbox checkout disagree, so this leak is not reported as reproduced.
           </span>
         )}
       </div>

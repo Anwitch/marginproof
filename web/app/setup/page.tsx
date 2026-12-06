@@ -82,7 +82,7 @@ export default function SetupPage() {
       />
 
       <ol className="max-w-[880px]">
-        <Step n={1} done={shops > 0} title="Connect where you sell" sub="We import your vouchers, discounts and fee tier. Nothing is changed in your shop." delay={0}>
+        <Step n={1} done={shops > 0} title="Connect where you sell" sub="We import your vouchers, discounts and fee tier. Nothing is changed in your shop. In this prototype the connection is simulated." delay={0}>
           <ul className="overflow-hidden rounded-card border border-hairline bg-white">
             {salesChannels.map((c) => {
               const on = connected[c.id];
@@ -141,7 +141,8 @@ export default function SetupPage() {
                 </span>
               </span>
             </header>
-            <table className="w-full text-[13.5px]">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-[13.5px]">
               <thead>
                 <tr className="bg-wash text-left text-[12px] font-medium text-muted">
                   <th className="h-9 px-4 font-medium">Your column</th>
@@ -175,6 +176,7 @@ export default function SetupPage() {
                 ))}
               </tbody>
             </table>
+            </div>
             <footer className="flex flex-wrap gap-1 border-t border-hairline px-2 py-2">
               <Button variant="ghost" onClick={downloadTemplate}>
                 Download a blank template

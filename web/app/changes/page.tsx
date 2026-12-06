@@ -135,7 +135,7 @@ export default function ChangesPage() {
                 ? found.changeId
                   ? `Matched to ${changes.find((c) => c.id === found.changeId)?.name}. The highlighted words are the platform, the fee, the values and the date.`
                   : "This is not a fee MarginProof tracks, so nothing was checked. Pick a change below, or paste another announcement."
-                : "From WhatsApp, email or a news site. The AI picks out the platform, the fee, the old and new values and the date."}
+                : "From WhatsApp, email or a news site. In this prototype a keyword reader picks out the platform, the fee, the values and the date; the AI reader comes next."}
           </p>
           {found && !reading ? (
             <Button variant="ghost" onClick={() => setFound(null)}>
@@ -143,7 +143,7 @@ export default function ChangesPage() {
             </Button>
           ) : (
             <Button icon={reading ? LoaderCircle : AiIcon} className={cx("h-9 px-3.5 text-[13.5px]", reading && "[&>svg]:animate-spin")} disabled={reading || !note.trim()} onClick={readNote}>
-              {reading ? "Reading…" : "Read with AI"}
+              {reading ? "Reading…" : "Read announcement"}
             </Button>
           )}
         </div>
@@ -190,8 +190,8 @@ export default function ChangesPage() {
 
               <div className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-panel border border-hairline bg-hairline">
                 <div className="bg-white px-4 py-3.5">
-                  <p className="text-[12px] text-muted">Cost per month</p>
-                  <p className={cx("mt-1 text-[22px] leading-none figure", result.month.cost_rp > 0 ? "text-loss" : "text-ink")}>{formatRp(result.month.cost_rp)}</p>
+                  <p className="text-[12px] text-muted">{result.month.cost_rp < 0 ? "Saved per month" : "Cost per month"}</p>
+                  <p className={cx("mt-1 text-[22px] leading-none figure", result.month.cost_rp > 0 ? "text-loss" : result.month.cost_rp < 0 ? "text-safe" : "text-ink")}>{formatRp(Math.abs(result.month.cost_rp))}</p>
                   <p className="mt-1.5 text-[12px] text-muted">On your last 30 days of {channelName[result.def.channel]} orders</p>
                 </div>
                 <div className="bg-white px-4 py-3.5">
@@ -263,6 +263,9 @@ export default function ChangesPage() {
                 <div className="mt-6 rounded-panel bg-safe-bg/60 p-8 text-center">
                   <ShieldCheck className="mx-auto text-safe" size={24} strokeWidth={1.5} />
                   <p className="mt-3 text-[19px] leading-snug display">This change creates no new leaks within the modelled rules.</p>
+                  {result.closedLeaks.length > 0 && (
+                    <p className="mt-2 text-[14px] text-body">It closes {result.closedLeaks.map((l) => leakCopy(l).title).join(", ")}.</p>
+                  )}
                 </div>
               ) : (
                 result!.newLeaks.map((l) => {
