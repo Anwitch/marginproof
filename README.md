@@ -81,7 +81,7 @@ Two loops keep it honest. A checkout mismatch at step 5 goes back to step 2 for 
 | Model | Python 3.11, Pydantic v2 |
 | Solver | Google OR-Tools CP-SAT |
 | Backend | FastAPI, SQLite |
-| AI | Claude (structured output), with a response cache |
+| AI | Gemini (structured output, off until a key is set), with a keyword fallback |
 | Front end | Next.js 16, Tailwind v4, Recharts (shadcn/ui chart pattern), Radix UI, Motion |
 | Tests | pytest, Hypothesis |
 
